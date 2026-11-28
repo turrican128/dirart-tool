@@ -47,6 +47,8 @@
   kbd { border: 1px solid var(--line); border-bottom-width: 3px; white-space: nowrap; }
 
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .two > *, .asked > div { min-width: 0; }
+  q, code, td { overflow-wrap: anywhere; }
   @media (max-width: 760px) { .two { grid-template-columns: 1fr; gap: 10px; } }
 
   .intro { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
@@ -115,7 +117,7 @@
 <div class="score">
   <div><b>5 / 5</b><span>bugs fixed · באגים תוקנו</span></div>
   <div><b>6 / 6</b><span>improvements · שיפורים</span></div>
-  <div><b>5 / 5</b><span>Mask ideas · רעיונות ל־Mask</span></div>
+  <div><b>5 / 5</b><span>Mask ideas · <bdi dir="rtl">רעיונות ל־<bdi dir="ltr">Mask</bdi></bdi></span></div>
   <div><b>5</b><span>questions back to him · שאלות חזרה אליו</span></div>
 </div>
 <div class="legend">
