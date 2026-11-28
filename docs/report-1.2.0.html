@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dirarttool 1.2.0: what Baracuda asked, what we did</title>
+<style>
+  :root {
+    --blue: #40318d; --light: #867ade;
+    --paper: #f6f4ff; --ink: #1d1a33; --soft: #5b5780; --line: #d9d4f5;
+    --card: #ffffff; --key: #ece9ff;
+    --done: #2f7d4f; --done-bg: #e2f4e8;
+    --part: #8a6100; --part-bg: #fbefc9;
+    --ask: #7a3fa8; --ask-bg: #f1e4fb;
+    --none: #5b5780; --none-bg: #eceaf5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #17142b; --ink: #ecebff; --soft: #a9a5d6; --line: #35306a;
+      --card: #201c3d; --key: #2c2757;
+      --done: #8fe0ab; --done-bg: #173a27;
+      --part: #f2cf6b; --part-bg: #3d3110;
+      --ask: #d7a8f7; --ask-bg: #35204a;
+      --none: #b7b3dd; --none-bg: #2a2650;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Segoe UI", "Arial Hebrew", Arial, "Noto Sans Hebrew", sans-serif;
+    font-size: 17px; line-height: 1.65;
+  }
+  header { background: var(--blue); color: #fff; border-bottom: 8px solid var(--light); padding: 38px 16px 30px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  header h1 { margin: 0 0 4px; font-size: 2rem; }
+  header p { margin: 0; color: #d7d2ff; }
+  header .he { margin-top: 6px; }
+  main { padding: 24px 0 56px; }
+  .he { direction: rtl; text-align: right; }
+  .en, kbd, code, q { unicode-bidi: isolate; }
+  .he .en, .he kbd, .he code { direction: ltr; }
+  .he .en { font-weight: 600; }
+  code, kbd {
+    font-family: Consolas, "Courier New", monospace; font-size: .9em;
+    background: var(--key); border-radius: 5px; padding: 1px 6px;
+  }
+  kbd { border: 1px solid var(--line); border-bottom-width: 3px; white-space: nowrap; }
+
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; gap: 10px; } }
+
+  .intro { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
+  .intro p { margin: 6px 0; }
+
+  .score { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 18px 0 6px; }
+  @media (max-width: 760px) { .score { grid-template-columns: repeat(2, 1fr); } }
+  .score div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; text-align: center; }
+  .score b { display: block; font-size: 2rem; line-height: 1.1; }
+  .score span { color: var(--soft); font-size: .9rem; }
+
+  h2 {
+    display: flex; justify-content: space-between; gap: 16px; align-items: baseline;
+    font-size: 1.35rem; margin: 40px 0 12px; padding: 0 12px;
+    border-left: 6px solid var(--light); border-right: 6px solid var(--light);
+  }
+  h2 .he { font-weight: 700; }
+
+  .item { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin: 12px 0; overflow: hidden; }
+  .asked {
+    display: flex; gap: 12px; align-items: flex-start; justify-content: space-between;
+    padding: 10px 16px; background: var(--key); border-bottom: 1px solid var(--line);
+  }
+  .asked q { font-family: Consolas, "Courier New", monospace; font-size: .92rem; quotes: "\201C" "\201D"; }
+  .asked .who { color: var(--soft); font-size: .8rem; display: block; margin-bottom: 2px; }
+  .badge { flex: none; font-size: .8rem; font-weight: 700; border-radius: 999px; padding: 3px 12px; white-space: nowrap; }
+  .done { color: var(--done); background: var(--done-bg); }
+  .part { color: var(--part); background: var(--part-bg); }
+  .ask  { color: var(--ask);  background: var(--ask-bg); }
+  .none { color: var(--none); background: var(--none-bg); }
+  .item .two { padding: 12px 16px 14px; }
+  .item p { margin: 4px 0; }
+  .how { color: var(--soft); font-size: .92rem; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--card); margin: 10px 0; }
+  th, td { border: 1px solid var(--line); padding: 8px 12px; vertical-align: top; }
+  th { background: var(--key); text-align: left; }
+  td.he, th.he { text-align: right; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 0; font-size: .9rem; color: var(--soft); }
+  footer { border-top: 1px solid var(--line); color: var(--soft); font-size: .9rem; padding: 16px 0 36px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>dirarttool 1.2.0</h1>
+    <p>What Baracuda asked for after testing 1.1.0, and what the current version does about it.</p>
+    <p class="he">מה <span class="en">Baracuda</span> ביקש אחרי שבדק את 1.1.0, ומה הגרסה הנוכחית עושה עם זה.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+<div class="intro two">
+  <div>
+    <p>Baracuda tested the 1.1.0 build and sent a text file, "bug report + ideas": five bugs, a list of improvements, and answers to our questions about the Mask.</p>
+    <p>This page goes through that file line by line. Each box shows his own words, then what 1.2.0 does, in English and in Hebrew.</p>
+  </div>
+  <div class="he">
+    <p><span class="en">Baracuda</span> בדק את גרסה 1.1.0 ושלח קובץ טקסט, <span class="en">"bug report + ideas"</span>: חמישה באגים, רשימת שיפורים, ותשובות לשאלות ששאלנו על ה־<span class="en">Mask</span>.</p>
+    <p>הדף הזה עובר על הקובץ שלו שורה אחרי שורה. בכל תיבה מופיעות המילים שלו, ואחריהן מה 1.2.0 עושה, באנגלית ובעברית.</p>
+  </div>
+</div>
+
+<div class="score">
+  <div><b>5 / 5</b><span>bugs fixed · באגים תוקנו</span></div>
+  <div><b>6 / 6</b><span>improvements · שיפורים</span></div>
+  <div><b>5 / 5</b><span>Mask ideas · רעיונות ל־Mask</span></div>
+  <div><b>5</b><span>questions back to him · שאלות חזרה אליו</span></div>
+</div>
+<div class="legend">
+  <span><span class="badge done">Done · בוצע</span> as he asked</span>
+  <span><span class="badge part">Done, our reading · בוצע, לפי הבנתנו</span> built, but we had to interpret</span>
+  <span><span class="badge ask">Question · שאלה</span> needs his answer</span>
+  <span><span class="badge none">No change · בלי שינוי</span> nothing to do</span>
+</div>
+
+<!-- ============================================================ BUGS -->
+<h2><span>His bug report</span><span class="he">דוח הבאגים שלו</span></h2>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Bug 1</span><q>the id is not shown like it is.. the id: 2 26 is shown but the id is 2026.. also the third id letter has a bug.. f.e. KOELN is shown KO LN</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div>
+      <p>A C64 listing prints <b>five</b> signs after the header. The tool showed four and drew a space in place of the third.</p>
+      <p>All five are shown now: in the window, in the command-line listing and in the picture. His disk reads <code>2026</code>.</p>
+    </div>
+    <div class="he">
+      <p>רשימה של <span class="en">C64</span> מדפיסה <b>חמישה</b> סימנים אחרי הכותרת. הכלי הציג ארבעה, ובמקום השלישי צייר רווח.</p>
+      <p>עכשיו מוצגים כל החמישה: בחלון, ברשימה של שורת הפקודה ובתמונה. בדיסק שלו כתוב <code>2026</code>.</p>
+    </div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Bug 2</span><q>The Directory should be seen on screen until blocks free..</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div>
+      <p>The listing ends with the line <code>664 BLOCKS FREE.</code>, as on the machine.</p>
+      <p>The directory pane shows 22 lines instead of 12, scrolls with the mouse wheel, and shows more lines when the window is made bigger.</p>
+    </div>
+    <div class="he">
+      <p>הרשימה נגמרת בשורה <code>664 BLOCKS FREE.</code>, כמו במחשב עצמו.</p>
+      <p>חלונית הספרייה מציגה 22 שורות במקום 12, נגללת בגלגלת העכבר, ומציגה יותר שורות כשמגדילים את החלון.</p>
+    </div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Bug 3</span><q>make undo grey to make visible all undo is done.. i can click undo again and again and again..</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div>
+      <p>In 1.1.0 the toolbar button did go grey, but the entry in the Edit menu and <kbd>Ctrl+Z</kbd> stayed active and said nothing.</p>
+      <p>Button and menu entry now go grey together, and the status line says "nothing more to undo".</p>
+    </div>
+    <div class="he">
+      <p>ב־1.1.0 הכפתור בסרגל הכלים כן נהיה אפור, אבל השורה בתפריט <span class="en">Edit</span> ו־<kbd>Ctrl+Z</kbd> נשארו פעילים ולא אמרו כלום.</p>
+      <p>עכשיו הכפתור והשורה בתפריט נהיים אפורים יחד, ובשורת המצב כתוב שאין יותר מה לבטל.</p>
+    </div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Bug 4</span><q>at start not all lines are ticked.. at track 18 often different files for dirart are used.. so make it possible to work with whatever files possible like rel, del, usr, prg, el, seq, and so on...</q></div><span class="badge part">Done, our reading · בוצע, לפי הבנתנו</span></div>
+  <div class="two">
+    <div>
+      <p>1.1.0 treated only DEL lines as art. His four PRG lines started unticked.</p>
+      <p>Now a line of <b>any</b> file type is art when it shows 0 blocks and has no data behind it. Every line on his disk starts ticked, and each type is listed as it is.</p>
+      <p class="how">One rule we kept on purpose: an entry that shows 0 blocks but points at real data is a program with a hidden size. It stays unticked, so nobody renames a game by mistake. It can still be ticked by hand.</p>
+    </div>
+    <div class="he">
+      <p>גרסה 1.1.0 התייחסה רק לשורות <span class="en">DEL</span> כציור. ארבע שורות ה־<span class="en">PRG</span> שלו התחילו לא מסומנות.</p>
+      <p>עכשיו שורה מ<b>כל</b> סוג קובץ נחשבת ציור אם יש לה 0 בלוקים ואין מאחוריה מידע. כל השורות בדיסק שלו מסומנות מההתחלה, וכל סוג מוצג כמו שהוא.</p>
+      <p class="how">כלל אחד השארנו בכוונה: רשומה שמציגה 0 בלוקים אבל מצביעה על מידע אמיתי היא תוכנה שהגודל שלה הוסתר. היא נשארת לא מסומנת, כדי שאף אחד לא ישנה שם של משחק בטעות. עדיין אפשר לסמן אותה ביד.</p>
+    </div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Bug 5</span><q>if i use undo after i mixed something please set the mix number also back</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div><p>Undo and Redo now carry the mix number with them.</p></div>
+    <div class="he"><p><span class="en">Undo</span> ו־<span class="en">Redo</span> מחזירים עכשיו גם את מספר הערבוב.</p></div>
+  </div>
+</div>
+
+<!-- ============================================================ IMPROVEMENTS -->
+<h2><span>His improvements</span><span class="he">השיפורים שביקש</span></h2>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Improvement</span><q>add as extras a menu to add future ideas</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div><p>There is a new <b>Extras</b> menu. The next two items live in it.</p></div>
+    <div class="he"><p>יש תפריט חדש, <span class="en">Extras</span>. שני הסעיפים הבאים נמצאים בו.</p></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Extra option 1</span><q>add a change background color, letter color option please</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div><p><b>Background colour</b> and <b>Letter colour</b>, each with the sixteen colours of the C64. The whole window follows, and so does the saved picture.</p></div>
+    <div class="he"><p><span class="en">Background colour</span> ו־<span class="en">Letter colour</span>, בכל אחד 16 הצבעים של ה־<span class="en">C64</span>. כל החלון משתנה בהתאם, וגם התמונה שנשמרת.</p></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Extra option 2</span><q>save directory as picture - so if any bugs occur then i can save easily the screen to show what i mean to you</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div><p><b>Save directory as picture...</b> (<kbd>Ctrl+P</kbd>) writes the whole listing as a PNG, from the header to <code>BLOCKS FREE.</code>, in the colours on screen. Also on the command line: <code>--picture</code>.</p></div>
+    <div class="he"><p><span class="en">Save directory as picture...</span> (<kbd>Ctrl+P</kbd>) שומר את כל הרשימה כתמונת <span class="en">PNG</span>, מהכותרת ועד <code>BLOCKS FREE.</code>, בצבעים שעל המסך. קיים גם בשורת הפקודה: <code>--picture</code>.</p></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Edit menu</span><q>add please also an redo function so undo as mistake can be redone..</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div><p><b>Redo</b>, in the Edit menu, as a toolbar button and on <kbd>Ctrl+Y</kbd>.</p></div>
+    <div class="he"><p><span class="en">Redo</span>, בתפריט <span class="en">Edit</span>, ככפתור בסרגל הכלים וב־<kbd>Ctrl+Y</kbd>.</p></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Edit menu</span><q>add please an option to untick / tick all (u/t)</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div><p><b>Tick all lines</b> on key <kbd>T</kbd> and <b>Untick all lines</b> on key <kbd>U</kbd>, the letters he suggested. The keys are ignored while a text box is being typed in.</p></div>
+    <div class="he"><p><span class="en">Tick all lines</span> במקש <kbd>T</kbd> ו־<span class="en">Untick all lines</span> במקש <kbd>U</kbd>, האותיות שהוא הציע. המקשים לא פועלים בזמן שמקלידים בתיבת טקסט.</p></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Improvement</span><q>add an option to see the charset in the second screen while scrolling down/up like in screen 1 with mouse wheel</q></div><span class="badge part">Done, our reading · בוצע, לפי הבנתנו</span></div>
+  <div class="two">
+    <div>
+      <p>We were not sure what "the second screen" means. Our reading: the charset table should stay in view while he scrolls the directory.</p>
+      <p>The PETSCII table is now 32 signs wide and 8 high instead of 16 by 16, and sits under the directory in every tab. The whole window is 984 by 691 pixels and fits a 1024 by 768 screen. The mouse wheel scrolls the directory.</p>
+    </div>
+    <div class="he">
+      <p>לא היינו בטוחים מה זה <span class="en">"the second screen"</span>. ההבנה שלנו: טבלת הסימנים צריכה להישאר מול העיניים בזמן שהוא גולל את הספרייה.</p>
+      <p>טבלת ה־<span class="en">PETSCII</span> היא עכשיו 32 סימנים לרוחב ו־8 לגובה במקום 16 על 16, והיא נמצאת מתחת לספרייה בכל הלשוניות. כל החלון הוא 984 על 691 פיקסלים ונכנס במסך של 1024 על 768. גלגלת העכבר גוללת את הספרייה.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ ANSWERS -->
+<h2><span>His answers and Mask ideas</span><span class="he">התשובות שלו והרעיונות ל־<span class="en">Mask</span></span></h2>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Answer</span><q>copy/write id works ! copy Header/write Header works ! ... "write, then SAVE" is ok for me..</q></div><span class="badge none">No change · בלי שינוי</span></div>
+  <div class="two">
+    <div><p>The F1 to F7 keys work on his PC, and writing to the disk only on Save is fine for him. Nothing was changed here.</p></div>
+    <div class="he"><p>מקשי <kbd>F1</kbd> עד <kbd>F7</kbd> עובדים אצלו, וזה שהדיסק נכתב רק ב־<span class="en">Save</span> מתאים לו. כאן לא שינינו כלום.</p></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Mask</span><q>yes, add option to take whole pieces of a line (Complete)</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div><p>Mask tab, <i>Take</i>: <b>whole pieces</b>. Every run of placeholders is filled with the same stretch of one single source line, so signs that belong together stay together.</p></div>
+    <div class="he"><p>בלשונית <span class="en">Mask</span>, תחת <span class="en">Take</span>: <span class="en">whole pieces</span>. כל רצף של סימנים זמניים מתמלא בקטע שלם משורת מקור אחת, כך שסימנים ששייכים יחד נשארים יחד.</p></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Mask</span><q>yes, add take signs from any column, not only the same column</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div><p>Mask tab, <i>Take</i>: <b>any column</b>. A sign may come from anywhere in the lines he marked. <b>same column</b>, the 1.1.0 behaviour, is still the default.</p></div>
+    <div class="he"><p>בלשונית <span class="en">Mask</span>, תחת <span class="en">Take</span>: <span class="en">any column</span>. סימן יכול להגיע מכל מקום בשורות שהוא סימן. <span class="en">same column</span>, ההתנהגות של 1.1.0, נשארה ברירת המחדל.</p></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">New idea</span><q>new option: copy mask (m) - tool now take from bumsdibums only the /delysid</q></div><span class="badge part">Done, our reading · בוצע, לפי הבנתנו</span></div>
+  <div class="two">
+    <div>
+      <p>A new <b>Tag</b> tab. We call it a tag so it does not share a name with the Mask.</p>
+      <p>Left-click the first sign of the tag, the <code>/</code>. The tag is everything from there to the end of the name.</p>
+      <p class="how">Different from what he wrote: it is a click, not the key <kbd>M</kbd>. A key cannot know which sign he means.</p>
+    </div>
+    <div class="he">
+      <p>לשונית חדשה, <span class="en">Tag</span>. קראנו לזה <span class="en">Tag</span> כדי שלא יהיה לזה אותו שם כמו ל־<span class="en">Mask</span>.</p>
+      <p>קליק שמאלי על הסימן הראשון של ה־<span class="en">Tag</span>, ה־<code>/</code>. ה־<span class="en">Tag</span> הוא כל מה שמשם ועד סוף השם.</p>
+      <p class="how">שונה ממה שהוא כתב: זה קליק ולא המקש <kbd>M</kbd>. מקש לא יכול לדעת לאיזה סימן הוא מתכוון.</p>
+    </div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">New idea</span><q>new option: set mask - after the mask is set you will have: fickificki/delysid</q></div><span class="badge part">Done, our reading · בוצע, לפי הבנתנו</span></div>
+  <div class="two">
+    <div>
+      <p><b>Set tag</b> puts the tag directly behind the name in every ticked line. A line that already ends with it is left alone.</p>
+      <p class="how">Different from his example: a name on a 1541 holds 16 signs, and <code>fickificki/delysid</code> is 18. A line with no room keeps its name, and the tool says how many such lines there were.</p>
+    </div>
+    <div class="he">
+      <p><span class="en">Set tag</span> שם את ה־<span class="en">Tag</span> מיד אחרי השם בכל שורה מסומנת. שורה שכבר נגמרת בו נשארת כמו שהיא.</p>
+      <p class="how">שונה מהדוגמה שלו: שם בדיסק של 1541 מכיל 16 סימנים, ו־<code>fickificki/delysid</code> הוא 18. שורה שאין בה מקום שומרת על השם שלה, והכלי כותב כמה שורות כאלה היו.</p>
+    </div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">New idea</span><q>new option change mask: from fickifick/delysid we change mask f.e. to fickificki-triad</q></div><span class="badge done">Done · בוצע</span></div>
+  <div class="two">
+    <div><p>Right-click the first sign of the new tag, or type it in <i>New tag</i>, then press <b>Change tag to new tag</b>. Every ticked line that ends with the old tag gets the new one. On his disk 2, <code>/BLZ</code> to <code>-TRIAD</code> changes 10 lines; 2 have no room.</p></div>
+    <div class="he"><p>קליק ימני על הסימן הראשון של ה־<span class="en">Tag</span> החדש, או להקליד אותו ב־<span class="en">New tag</span>, ואז <span class="en">Change tag to new tag</span>. כל שורה מסומנת שנגמרת ב־<span class="en">Tag</span> הישן מקבלת את החדש. בדיסק 2 שלו, מ־<code>/BLZ</code> ל־<code>-TRIAD</code> משתנות 10 שורות, ובשתיים אין מקום.</p></div>
+  </div>
+</div>
+
+<div class="item">
+  <div class="asked"><div><span class="who">Note</span><q>but others will test these tool also so we can include what they find useful then..</q></div><span class="badge none">No change · בלי שינוי</span></div>
+  <div class="two">
+    <div><p>Noted. Nothing to build yet; the Extras menu is where such additions will go.</p></div>
+    <div class="he"><p>רשמנו. אין עדיין מה לבנות. תוספות כאלה ייכנסו לתפריט <span class="en">Extras</span>.</p></div>
+  </div>
+</div>
+
+<!-- ============================================================ QUESTIONS -->
+<h2><span>Questions that go back to him</span><span class="he">שאלות שחוזרות אליו</span></h2>
+
+<table>
+  <tr><th style="width:3em">#</th><th>English</th><th class="he">עברית</th></tr>
+  <tr><td><span class="badge ask">1</span></td>
+      <td>Tag and the 16 signs: is "leave the line and count it" right, or should the tool cut the name to make room?</td>
+      <td class="he"><span class="en">Tag</span> ו־16 הסימנים: להשאיר את השורה ולספור אותה, או שהכלי צריך לקצר את השם כדי לפנות מקום?</td></tr>
+  <tr><td><span class="badge ask">2</span></td>
+      <td>The tag starts where he clicks. Is that fine, or should the tool find the <code>/</code> by itself?</td>
+      <td class="he">ה־<span class="en">Tag</span> מתחיל איפה שהוא לוחץ. זה בסדר, או שהכלי צריך למצוא את ה־<code>/</code> בעצמו?</td></tr>
+  <tr><td><span class="badge ask">3</span></td>
+      <td>Is the wide, low PETSCII table under the directory what he meant by "the second screen"?</td>
+      <td class="he">האם הטבלה הרחבה והנמוכה מתחת לספרייה היא מה שהוא התכוון אליו ב־<span class="en">"the second screen"</span>?</td></tr>
+  <tr><td><span class="badge ask">4</span></td>
+      <td>Which <i>Take</i> gives him the best mix: same column, any column or whole pieces?</td>
+      <td class="he">איזה <span class="en">Take</span> נותן לו את הערבוב הכי טוב: <span class="en">same column</span>, <span class="en">any column</span> או <span class="en">whole pieces</span>?</td></tr>
+  <tr><td><span class="badge ask">5</span></td>
+      <td>Copy tag is a click instead of the key <kbd>M</kbd>. Is that acceptable?</td>
+      <td class="he">העתקת ה־<span class="en">Tag</span> היא קליק ולא המקש <kbd>M</kbd>. זה מקובל עליו?</td></tr>
+</table>
+
+<!-- ============================================================ BEYOND -->
+<h2><span>What else is in 1.2.0</span><span class="he">מה עוד יש ב־1.2.0</span></h2>
+
+<div class="item">
+  <div class="two">
+    <div>
+      <p>Not asked for, but part of the same work:</p>
+      <ul>
+        <li>The same features on the command line: <code>--mask-mode</code>, <code>--set-tag</code>, <code>--change-tag</code>, <code>--picture</code>.</li>
+        <li>A bug our own testing found and fixed: a tag typed with a space at its end was added again on every click.</li>
+        <li>The README, the changelog and the Hebrew guide describe 1.2.0.</li>
+      </ul>
+    </div>
+    <div class="he">
+      <p>לא ביקשו, אבל חלק מאותה עבודה:</p>
+      <ul>
+        <li>אותן יכולות גם בשורת הפקודה: <code>--mask-mode</code>, <code>--set-tag</code>, <code>--change-tag</code>, <code>--picture</code>.</li>
+        <li>באג שהבדיקות שלנו מצאו ותיקנו: <span class="en">Tag</span> שהוקלד עם רווח בסופו נוסף מחדש בכל לחיצה.</li>
+        <li>ה־<span class="en">README</span>, ה־<span class="en">changelog</span> והמדריך בעברית מתארים את 1.2.0.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<h2><span>How it was checked, and where it stands</span><span class="he">איך זה נבדק, ואיפה זה עומד</span></h2>
+
+<table>
+  <tr><th>English</th><th class="he">עברית</th></tr>
+  <tr><td>111 automated tests pass, 28 of them written for this report, covering every item above. The project's QA gate ends <code>QA: PASS</code> on Linux and Windows.</td>
+      <td class="he">111 בדיקות אוטומטיות עוברות. 28 מהן נכתבו בשביל הדוח הזה, והן מכסות כל סעיף למעלה. שער ה־<span class="en">QA</span> של הפרויקט מסתיים ב־<code>QA: PASS</code> ב־<span class="en">Linux</span> וב־<span class="en">Windows</span>.</td></tr>
+  <tr><td>A separate stress pass: 900 random tag runs and 720 random mask runs changed only the cells they should, and 60 random actions in the window were undone back to the exact original disk.</td>
+      <td class="he">סבב בדיקות עומס נפרד: 900 הרצות אקראיות של <span class="en">Tag</span> ו־720 של <span class="en">Mask</span> שינו רק את התאים שהיו אמורים להשתנות, ו־60 פעולות אקראיות בחלון בוטלו חזרה בדיוק לדיסק המקורי.</td></tr>
+  <tr><td>Not tested by hand: a real mouse wheel and real presses of <kbd>T</kbd> and <kbd>U</kbd>. Both are tested through the code that handles them.</td>
+      <td class="he">לא נבדק ביד: גלגלת עכבר אמיתית ולחיצות אמיתיות על <kbd>T</kbd> ו־<kbd>U</kbd>. שניהם נבדקו דרך הקוד שמטפל בהם.</td></tr>
+  <tr><td>1.2.0 is merged into the main branch. It is not tagged or released; GitHub still offers 1.0.0. Baracuda gets it as a test zip.</td>
+      <td class="he">1.2.0 מוזגה לענף הראשי. היא עדיין לא תויגה ולא שוחררה, וב־<span class="en">GitHub</span> מוצעת עדיין 1.0.0. <span class="en">Baracuda</span> מקבל אותה כקובץ <span class="en">zip</span> לבדיקה.</td></tr>
+</table>
+
+</main>
+
+<footer>
+  <div class="wrap">dirarttool 1.2.0 · code DR.J/Delysid · idea and test disks Baracuda/Blazon · 2026-11-28</div>
+</footer>
+
+</body>
+</html>
