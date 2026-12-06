@@ -21,7 +21,7 @@ The same thing in the window, with the glyphs as the C64 draws them:
 
 ![The dirarttool window with Baracuda's second test disk](docs/window.png)
 
-A short guide in Hebrew: [docs/guide-he.html](docs/guide-he.html) (מדריך קצר בעברית).
+A short guide in Hebrew: [docs/guide-he.html](docs/guide-he.html) (מדריך קצר בעברית). What 1.2.0 does about each point of Baracuda's report on 1.1.0, in English and Hebrew: [docs/report-1.2.0.html](docs/report-1.2.0.html).
 
 Only the 16 name bytes of the rows you pick are ever written, plus the header and ID when you ask for those. File types, block counts, sector links, the block map and every data sector stay exactly as they were.
 
