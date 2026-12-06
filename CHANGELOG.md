@@ -1,6 +1,28 @@
 # Changelog
 
-## 1.2.0 - unreleased
+## 1.3.0 - unreleased
+
+Baracuda's mails of 6 December, after testing 1.2.0.
+
+Fixed:
+
+- The tag boxes took any number of characters, and the 17th silently dropped the whole tag:
+  the drawn signs vanished and Set tag went grey. Typing blanks in front of `BARACUDA` got
+  there quickly. The boxes stop at 16 characters, the length of a name.
+
+New:
+
+- Tag tab, **no room: write over the end of the name**. A name that is full gives up its last
+  signs so the tag ends at sign 16: `ESKIMO GAMES+11P` and `/BLZ` make `ESKIMO GAMES/BLZ`.
+  An optional **cut mark** ends the shortened word: `MARIO BROTHERS` becomes
+  `MARIO BROTH./BLZ`. Off by default, so nothing is cut unless asked for. Also for Change tag.
+- Extras, **Save C64 screen picture (384 x 272)** (Ctrl+Shift+P): one C64 screen with its
+  border, 25 lines from the top of the directory pane, `READY.` after the last line. And a
+  **Border colour** for it.
+- Command line: `--tag-overwrite`, `--cut-mark CHAR`, `--screenshot OUT.PNG`,
+  `--screenshot-from LINE`.
+
+## 1.2.0 - 2026-11-27
 
 Baracuda's report on 1.1.0: five bugs, his wishes for the Edit menu and an Extras menu, and
 the next round of the Mask.

@@ -182,11 +182,25 @@ def main():
     coloured = app.set_colours(paper="#000000", ink="#ffffff") and app.set_colours(
         paper=dt.BLUE, ink=dt.LIGHT_BLUE)
     app.undo()
+    # 1.3.0: the tag box stops at 16, a full name can give up its end, one C64 screen
+    app.tag_text.set("x" * 30)
+    limited = app.tag == b"X" * 16 and len(app.tag_text.get()) == 16
+    app.tag_text.set("/blz")
+    app.new_tag_text.set("-triad")
+    app.tag_overwrite.set(True)
+    over = app.apply_change_tag() == 12 and app.rows[65].name == b"          -TRIAD"
+    app.undo()
+    app.tag_overwrite.set(False)
+    screen = os.path.join(tmp, "screen.png")
+    import struct
+    screened = (app.save_screen(screen)
+                and struct.unpack(">II", open(screen, "rb").read()[16:24]) == (384, 272))
     app.notebook.select(0)
     check(9, ok and shown and changed == 10 and undone and redone and pictured and ticks
-          and coloured and not app.dirty,
+          and coloured and limited and over and screened and not app.dirty,
           "report on 1.1.0: all five ID signs and BLOCKS FREE shown, every line ticked, "
-          "tag /BLZ -> -TRIAD in 10 lines, Undo greys out, Redo, picture, tick/untick, colours")
+          "tag /BLZ -> -TRIAD in 10 lines (12 with overwrite), tag box stops at 16, Undo greys "
+          "out, Redo, picture, 384 x 272 screen picture, tick/untick, colours")
     app.open_path(fresh if sys.platform == "win32" else bara)
     app.set_from(0xD6)
     app.set_to(0xD1)

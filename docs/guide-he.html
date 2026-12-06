@@ -221,12 +221,20 @@
   <li>מסמנים את השורות שצריכות לקבל אותו ולוחצים <span class="en">Set tag</span>. הוא נדבק מיד אחרי השם.</li>
   <li>כדי להחליף: <b>קליק ימני</b> על תחילת ה־<span class="en">Tag</span> החדש באיזו שורה, או מקלידים אותו בתיבה <span class="en">New tag</span>, ולוחצים <span class="en">Change tag to new tag</span>. כל שורה מסומנת שנגמרת ב־<span class="en">Tag</span> הישן מקבלת את החדש.</li>
 </ol>
-<div class="note">שם הוא 16 סימנים, לא יותר. שורה שהשם שלה יחד עם ה־<span class="en">Tag</span> ארוך מ־16 נשארת כמו שהיא, והכלי כותב כמה כאלה היו. שורה שכבר נגמרת ב־<span class="en">Tag</span> לא מקבלת אותו פעמיים.</div>
+<div class="note">שם הוא 16 סימנים, לא יותר. שורה שהשם שלה יחד עם ה־<span class="en">Tag</span> ארוך מ־16 נשארת כמו שהיא, והכלי כותב כמה כאלה היו. שורה שכבר נגמרת ב־<span class="en">Tag</span> לא מקבלת אותו פעמיים. גם התיבות של ה־<span class="en">Tag</span> מקבלות עד 16 תווים.</div>
+<h3>כשאין מקום: לכתוב על סוף השם</h3>
+<p>מסמנים את התיבה <span class="en">no room: write over the end of the name</span>, ושורה מלאה מוותרת על הסימנים האחרונים שלה כדי שה־<span class="en">Tag</span> ייכנס. הוא תמיד נגמר בסימן ה־16.</p>
+<div class="demo">ESKIMO GAMES+11P &nbsp;→&nbsp; ESKIMO GAMES<span>/BLZ</span></div>
+<p>רוצים שיהיה ברור שהמילה קוצרה? מקלידים סימן אחד בתיבה <span class="en">cut mark</span>, למשל נקודה:</p>
+<div class="demo">MARIO BROTHERS &nbsp;→&nbsp; MARIO BROTH<span>.</span><span>/BLZ</span></div>
+<p>הסימן הזה מופיע רק איפה שמילה באמת נחתכה. שורה שהיה בה מקום לא משתנה בכלל, והתיבה כבויה כברירת מחדל, כך ששום שם לא נחתך בלי שביקשתם.</p>
 
 <h2 id="extras"><span class="en">Extras</span>: צבעים ותמונה</h2>
 <ul>
   <li><span class="en">Background colour</span> ו־<span class="en">Letter colour</span>: צבע הרקע וצבע האותיות, מתוך 16 הצבעים של ה־<span class="en">C64</span>.</li>
   <li><span class="en">Save directory as picture...</span> (<kbd>Ctrl+P</kbd>) שומר את כל הרשימה כתמונת <span class="en">PNG</span>, מהכותרת ועד <code>BLOCKS FREE.</code>, בצבעים שעל המסך. שימושי כשרוצים להראות למישהו מה יצא, או לדווח על תקלה.</li>
+  <li><span class="en">Save C64 screen picture (384 x 272)...</span> (<kbd>Ctrl+Shift+P</kbd>) שומר מסך <span class="en">C64</span> אחד, כולל המסגרת, בגודל הרגיל של צילומי מסך של <span class="en">C64</span>. במסך נכנסות 25 שורות, והתמונה מתחילה בשורה שנמצאת בראש חלונית הספרייה. גוללים למה שרוצים להראות, ואז שומרים.</li>
+  <li><span class="en">Border colour (screen picture)</span> קובע את צבע המסגרת של התמונה הזאת. אם לא נוגעים בו, המסגרת בצבע האותיות, כמו במחשב.</li>
 </ul>
 
 <h2 id="save">שמירה</h2>
@@ -284,7 +292,7 @@ dirarttool disk.d64 --picture listing.png</pre>
 
 <footer>
   <div class="wrap">
-    <span class="en">dirarttool</span>, גרסה 1.2.0. רישיון <span class="en">MIT</span>. המדריך המלא באנגלית: <span class="en">README.md</span>.
+    <span class="en">dirarttool</span>, גרסה 1.3.0. רישיון <span class="en">MIT</span>. המדריך המלא באנגלית: <span class="en">README.md</span>.
   </div>
 </footer>
 

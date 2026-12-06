@@ -122,14 +122,18 @@ Open the first disk, press F1, open the second disk, press F3. The buffer surviv
 
 1. Switch to the **Tag** tab and **left-click** the first sign of the tag in a line that has it, the `/` of `BUMSDIBUMS/DELYSID`. The tag is everything from there to the end of the name; it is shown as the C64 draws it.
 2. Tick the lines that should get it and press **Set tag**. It lands right behind each name. A line that already ends with the tag is left alone, and so is a line where name and tag together would be longer than 16 signs; those are counted in the status.
+   - Tick **no room: write over the end of the name** and such a line gives up its last signs instead, so the tag always ends at sign 16: `ESKIMO GAMES+11P` and `/BLZ` make `ESKIMO GAMES/BLZ`.
+   - A **cut mark** ends the shortened word: with `.`, `MARIO BROTHERS` becomes `MARIO BROTH./BLZ`. It is only set where a word was really cut, never on blanks, and never on a line that had room.
 3. New group? **Right-click** the first sign of the new tag somewhere, or type it in *New tag*, and press **Change tag to new tag**. Every ticked line that ends with the old tag gets the new one.
 
-A name keeps the padding it had. Real files are only touched when you tick them, and the tool asks first, as everywhere else.
+The two tag boxes take 16 characters, the length of a name, and blanks in front of a tag are part of it. A name keeps the padding it had. Real files are only touched when you tick them, and the tool asks first, as everywhere else.
 
 ### Extras
 
 - **Background colour** and **Letter colour**: the sixteen colours of the machine.
 - **Save directory as picture...** (Ctrl+P) writes the whole listing as a PNG, header to `BLOCKS FREE.`, in the colours on screen. Made for bug reports: one picture says more than a description.
+- **Save C64 screen picture (384 x 272)...** (Ctrl+Shift+P) writes one C64 screen with its border, the size every C64 screenshot has. A screen holds 25 lines: the picture starts at the line that is at the top of the directory pane, so scroll to what you want to show. After the last line comes `READY.`
+- **Border colour (screen picture)** frames that picture. Left alone, the border takes the letter colour, as on the machine.
 
 ### Saving
 
@@ -137,7 +141,7 @@ Everything above changes the picture in the window only. **Save** rewrites the f
 
 Ticking a real file and applying a change that would touch its name asks first, once per disk, because it changes the name you `LOAD`. Closing or opening with unsaved changes asks too.
 
-Keyboard: Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+Z, Ctrl+Y, Ctrl+P, T and U for the ticks, F1 to F7 as above.
+Keyboard: Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+Z, Ctrl+Y, Ctrl+P, Ctrl+Shift+P, T and U for the ticks, F1 to F7 as above.
 
 ## Command line
 
@@ -150,7 +154,9 @@ dirarttool disk.d64 --mask 1 --mask-from 1-7 --seed 7 --dry-run # this exact mix
 dirarttool disk.d64 --header-from other.d64 --id-from other.d64 # header and ID of another disk
 dirarttool disk.d64 --set-tag /delysid --rows 5-9               # the tag behind these names
 dirarttool disk.d64 --change-tag /delysid=-triad                # new group, every art row
+dirarttool disk.d64 --set-tag hex:2F424C5A --tag-overwrite --cut-mark .   # full names give up their end
 dirarttool disk.d64 --picture listing.png                       # the listing as a picture
+dirarttool disk.d64 --screenshot screen.png --screenshot-from 28   # one C64 screen, 384 x 272
 dirarttool                                                      # the window
 dirarttool disk.d64                                             # the window, with this disk
 ```
@@ -160,7 +166,9 @@ dirarttool disk.d64                                             # the window, wi
 - `--mask CHAR --mask-from ROWS` fills every CHAR in the chosen rows with signs from the same column of the ROWS lines. `--mask-from` is required: the tool does not guess which lines are art worth taking from. `--seed N` fixes the mix so a run can be repeated; without it every run mixes anew. With `--replace` in the same run, the replace happens first.
 - `--mask-mode column|any|piece` picks the mix: the same column of a source line (the default), any sign of the source lines, or a whole stretch of one source line.
 - `--set-tag TAG` puts the tag behind the name in the chosen rows; `--change-tag OLD=NEW` swaps it where a row ends with OLD. A tag is plain characters, or `hex:2F44...` for any signs. (In Git Bash a tag that starts with `/` is turned into a path by the shell; write it as hex there, or use cmd or PowerShell.)
+- `--tag-overwrite` lets a tag take the place of the end of a name that has no room for it; `--cut-mark CHAR` ends a word that was cut.
 - `--picture OUT.PNG` saves the resulting listing as a picture. On its own it writes only the picture and leaves the disk alone.
+- `--screenshot OUT.PNG` saves one C64 screen of it, 384 x 272 with the border; `--screenshot-from LINE` picks the line at the top (0 is the header).
 - `--header-from OTHER.D64` and `--id-from OTHER.D64` put the header, or the five ID characters, of another disk on this one. Give both for header and ID.
 - **Rows.** Without `--rows`, every art row. `--rows 1,2,3` picks rows by the index the listing shows; ranges work too, `--rows 1-7,21`.
 - **Real files.** `--all-rows` is the consent flag. Without it, the default scope skips real files, and naming one in `--rows` is refused with its name in the message, so a build script cannot rename a file by accident. `--rows 7 --all-rows` changes row 7 even though it is a file.
