@@ -30,7 +30,7 @@ import argparse
 import os
 import sys
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 
 DIR_TRACK = 18
 ENTRY_SIZE = 32
@@ -462,50 +462,99 @@ def _check_tag(tag, what="tag"):
     return tag
 
 
-def _retag(data, rows, make):
-    """Rewrite the names of `rows` with make(text) -> new text, None = skip."""
+def _fit(base, tag, overwrite, cut_mark):
+    """`base` + `tag` in 16 signs: (new text, was the name cut), or None for no room.
+
+    With `overwrite` a name that is too long gives up its last signs, so the
+    tag always ends at sign 16: ESKIMO GAMES+11P and /BLZ make
+    ESKIMO GAMES/BLZ. `cut_mark` replaces the last sign that is kept, the
+    way a shortened word gets its dot: MARIO BROTHERS makes MARIO BROTH./BLZ.
+    Where the cut falls on a blank no word was shortened, and no mark is set.
+    """
+    if len(base) + len(tag) <= NAME_LEN:
+        return base + tag, False
+    if not overwrite:
+        return None
+    keep = NAME_LEN - len(tag)
+    kept = base[:keep]
+    if cut_mark is not None and keep >= 1 and kept[-1] not in (0x20, PAD_SHIFTED):
+        kept = kept[:-1] + bytes([cut_mark])
+    return kept + tag, True
+
+
+def _retag(data, rows, make, stats=None):
+    """Rewrite the names of `rows`. make(text) gives (new text, cut) for a
+    line to change, None for a line to leave, False for a line with no room."""
     listing = directory(data)
     wanted = sorted(set(rows))
     if wanted and (wanted[0] < 0 or wanted[-1] >= len(listing)):
         bad = [i for i in wanted if i < 0 or i >= len(listing)]
         raise BadArgs(f"no such row {bad[0]}: this disk has rows 0..{len(listing) - 1}")
     out = bytearray(data)
-    done = no_room = 0
+    done = no_room = cut = 0
     for i in wanted:
         text, pad = name_text(listing[i].name)
-        new = make(text)
-        if new is None:
+        made = make(text)
+        if made is None:
             continue
-        if len(new) > NAME_LEN:
+        if made is False:
             no_room += 1
             continue
+        new, was_cut = made
         start = listing[i].entry_offset + 5
         out[start:start + NAME_LEN] = new + bytes([pad]) * (NAME_LEN - len(new))
         done += 1
+        cut += was_cut
+    if stats is not None:
+        stats["cut"] = cut
     return bytes(out), done, no_room
 
 
-def set_tag(data, rows, tag):
+def _mark(cut_mark):
+    if cut_mark is None:
+        return None
+    if not isinstance(cut_mark, int) or not 0 <= cut_mark <= 255:
+        raise BadArgs("the cut mark is one sign")
+    return cut_mark
+
+
+def set_tag(data, rows, tag, overwrite=False, cut_mark=None, stats=None):
     """Put `tag` right behind the name in each of `rows`.
 
     A line that already ends with the tag is left alone. A line where name
-    and tag together are longer than 16 signs is left alone and counted.
+    and tag together are longer than 16 signs is left alone and counted,
+    unless `overwrite` is set: then the tag is written over the end of the
+    name (see _fit), and stats["cut"] says how many names were cut.
     Returns (new image, lines tagged, lines with no room).
     """
-    tag = _check_tag(tag)
-    return _retag(data, rows, lambda text: None if text.endswith(tag) else text + tag)
+    tag, cut_mark = _check_tag(tag), _mark(cut_mark)
+
+    def make(text):
+        if text.endswith(tag):
+            return None
+        return _fit(text, tag, overwrite, cut_mark) or False
+
+    return _retag(data, rows, make, stats)
 
 
-def change_tag(data, rows, old, new):
+def change_tag(data, rows, old, new, overwrite=False, cut_mark=None, stats=None):
     """Swap the tag `old` for `new` in every one of `rows` that ends with it.
 
-    Returns (new image, lines changed, lines with no room for the new tag).
+    `overwrite` and `cut_mark` work as in set_tag when the new tag is longer
+    and the line is full. Returns (new image, lines changed, lines with no
+    room for the new tag).
     """
     old, new = _check_tag(old, "tag"), _check_tag(new, "new tag")
+    cut_mark = _mark(cut_mark)
     if old == new:
         raise BadArgs("the tag and the new tag are the same")
-    return _retag(data, rows,
-                  lambda text: text[:-len(old)] + new if text.endswith(old) else None)
+
+    def make(text):
+        if not text.endswith(old):
+            return None
+        return _fit(text[:-len(old)], new, overwrite, cut_mark) or False
+
+    return _retag(data, rows, make, stats)
 
 
 def parse_tag(text):
@@ -567,20 +616,25 @@ def _rgb(colour):
     return bytes(int(colour[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def picture_png(data, ink="#867ade", paper="#40318d", scale=2):
-    """The whole directory as a PNG file's bytes, drawn with the C64 glyphs.
-
-    Written by hand with zlib so the tool stays stdlib-only: 8-bit RGB, one
-    filter-0 scanline after the other.
-    """
+def _png(width, scanlines):
+    """A PNG file from filter-0 RGB scanlines, written by hand with zlib so
+    the tool stays stdlib-only."""
     import struct
     import zlib
 
-    lines = listing_screen(data)
-    margin = 8 * scale
-    width = LIST_COLUMNS * 8 * scale + 2 * margin
+    def chunk(kind, body):
+        return (struct.pack(">I", len(body)) + kind + body
+                + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF))
+
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, len(scanlines), 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(scanlines), 9))
+            + chunk(b"IEND", b""))
+
+
+def _text_rows(lines, ink, paper, scale):
+    """The pixel rows of listing lines, 40 columns wide: lists of RGB bytes."""
     on, off = _rgb(ink) * scale, _rgb(paper) * scale
-    blank = b"\x00" + _rgb(paper) * width
     strips = {}                         # (code, reversed, pixel row) -> scaled RGB bytes
 
     def strip(code, rev, y):
@@ -591,23 +645,70 @@ def picture_png(data, ink="#867ade", paper="#40318d", scale=2):
                 on if bool(bits & (0x80 >> x)) != rev else off for x in range(8))
         return strips[key]
 
-    rows = [blank] * margin
-    side = _rgb(paper) * margin
+    rows = []
     for line in lines:
         line = (line + [(0x20, False)] * LIST_COLUMNS)[:LIST_COLUMNS]
         for y in range(8):
-            scan = b"\x00" + side + b"".join(strip(c, r, y) for c, r in line) + side
-            rows.extend([scan] * scale)
-    rows.extend([blank] * margin)
+            rows.extend([b"".join(strip(c, r, y) for c, r in line)] * scale)
+    return rows
 
-    def chunk(kind, body):
-        return (struct.pack(">I", len(body)) + kind + body
-                + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF))
 
-    return (b"\x89PNG\r\n\x1a\n"
-            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, len(rows), 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(b"".join(rows), 9))
-            + chunk(b"IEND", b""))
+def picture_png(data, ink="#867ade", paper="#40318d", scale=2):
+    """The whole directory as a PNG file's bytes, drawn with the C64 glyphs:
+    every line from the header to blocks free, however long the directory."""
+    margin = 8 * scale
+    width = LIST_COLUMNS * 8 * scale + 2 * margin
+    blank = b"\x00" + _rgb(paper) * width
+    side = _rgb(paper) * margin
+    rows = [blank] * margin
+    rows += [b"\x00" + side + row + side for row in _text_rows(listing_screen(data), ink, paper, scale)]
+    rows += [blank] * margin
+    return _png(width, rows)
+
+
+# A C64 screen as an emulator saves it: 320 x 200 of text inside the border,
+# 384 x 272 in all. It is the size every C64 screenshot has, CSDb's included.
+SCREEN_SIZE = (384, 272)
+SCREEN_LEFT, SCREEN_TOP = 32, 35
+SCREEN_LINES = 25
+
+
+def screen_lines(data):
+    """What the screen picture can show: the listing, then READY."""
+    ready = [(petscii_to_screen(ord(c))[0], False) for c in "READY."]
+    return listing_screen(data) + [ready]
+
+
+def screen_png(data, first_line=0, ink="#867ade", paper="#40318d", border=None):
+    """One C64 screen of the directory as a PNG: 384 x 272, border included.
+
+    A screen holds 25 lines. `first_line` is the listing line at the top:
+    0 is the header, 1 the first row. Lines past the end stay empty. The
+    border takes the letter colour unless one is given, as on the machine.
+    """
+    lines = screen_lines(data)
+    if not 0 <= first_line < len(lines):
+        raise BadArgs(f"no such line {first_line}: this listing has lines 0..{len(lines) - 1}")
+    shown = (lines[first_line:first_line + SCREEN_LINES] + [[]] * SCREEN_LINES)[:SCREEN_LINES]
+    width, height = SCREEN_SIZE
+    edge = _rgb(border or ink)
+    full = b"\x00" + edge * width
+    left = edge * SCREEN_LEFT
+    right = edge * (width - SCREEN_LEFT - LIST_COLUMNS * 8)
+    rows = [full] * SCREEN_TOP
+    rows += [b"\x00" + left + row + right for row in _text_rows(shown, ink, paper, 1)]
+    rows += [full] * (height - len(rows))
+    return _png(width, rows)
+
+
+def save_screen(path, data, first_line=0, ink="#867ade", paper="#40318d", border=None):
+    """Write the screen picture; a failure is a CannotWrite like any save."""
+    png = screen_png(data, first_line, ink, paper, border)
+    try:
+        with open(path, "wb") as fh:
+            fh.write(png)
+    except OSError as exc:
+        raise CannotWrite(f"cannot write {path}: {exc}")
 
 
 def save_picture(path, data, ink="#867ade", paper="#40318d", scale=2):
@@ -944,6 +1045,18 @@ def build_parser():
                         "(plain characters, or hex:2F44... for any signs)")
     p.add_argument("--change-tag", metavar="OLD=NEW",
                    help="swap the tag OLD for NEW in the chosen rows that end with OLD")
+    p.add_argument("--tag-overwrite", action="store_true",
+                   help="with --set-tag / --change-tag: where name and tag do not fit "
+                        "in 16 signs, write the tag over the end of the name")
+    p.add_argument("--cut-mark", metavar="CHAR",
+                   help="with --tag-overwrite: the sign that ends a name that was cut, "
+                        "like the dot in MARIO BROTH./BLZ")
+    p.add_argument("--screenshot", metavar="OUT.PNG",
+                   help="save one C64 screen of the resulting directory, 384 x 272 "
+                        "with the border")
+    p.add_argument("--screenshot-from", type=int, metavar="LINE", default=None,
+                   help="the listing line at the top of the screenshot: 0 is the "
+                        "header (default), 1 the first row")
     p.add_argument("--picture", metavar="OUT.PNG",
                    help="save the resulting directory as a picture")
     p.add_argument("--header-from", metavar="OTHER.D64",
@@ -1016,6 +1129,7 @@ class App:
         self._undo_mix = []         # the mix number each of them was made with
         self.redo_stack = []        # (image, mix number) pairs Undo took away
         self.paper, self.ink = BLUE, LIGHT_BLUE
+        self.border = None          # the screen picture's border; None = the letter colour
         self.tag = None             # the tag (group sign) picked in the Tag tab
         self.new_tag = None         # what Change tag turns it into
         self.src = None             # From, a PETSCII byte
@@ -1079,7 +1193,8 @@ class App:
             root.bind(f"<{key}>", lambda e, c=command: c())
         menubar.add_cascade(label="Header", menu=headmenu)
         extras = tk.Menu(menubar, tearoff=0)
-        for label, which in (("Background colour", "paper"), ("Letter colour", "ink")):
+        for label, which in (("Background colour", "paper"), ("Letter colour", "ink"),
+                             ("Border colour (screen picture)", "border")):
             pick = tk.Menu(extras, tearoff=0)
             for name, value in C64_COLOURS:
                 pick.add_command(label=name,
@@ -1088,6 +1203,8 @@ class App:
         extras.add_separator()
         extras.add_command(label="Save directory as picture...", accelerator="Ctrl+P",
                            command=self.save_picture_dialog)
+        extras.add_command(label="Save C64 screen picture (384 x 272)...",
+                           accelerator="Ctrl+Shift+P", command=self.save_screen_dialog)
         menubar.add_cascade(label="Extras", menu=extras)
         helpmenu = tk.Menu(menubar, tearoff=0)
         helpmenu.add_command(label="About", command=self.about)
@@ -1100,6 +1217,7 @@ class App:
         root.bind("<Control-y>", lambda e: self.redo())
         root.bind("<Control-Z>", lambda e: self.redo())
         root.bind("<Control-p>", lambda e: self.save_picture_dialog())
+        root.bind("<Control-P>", lambda e: self.save_screen_dialog())
         # T and U tick and untick every line, except while a box is being typed in.
         for key, command in (("t", self.tick_all), ("u", self.untick_all)):
             for k in (key, key.upper()):
@@ -1193,25 +1311,40 @@ class App:
         self.new_tag_strip = self._tag_row(tpanel, "New tag", 2, self.new_tag_text)
         self.tag_text.trace_add("write", lambda *a: self._tag_typed("tag"))
         self.new_tag_text.trace_add("write", lambda *a: self._tag_typed("new_tag"))
+        self.tag_overwrite = tk.BooleanVar(value=False)
+        ttk.Checkbutton(tpanel, text="no room: write over the end of the name",
+                        variable=self.tag_overwrite).grid(row=4, column=0, columnspan=2,
+                                                          sticky="w", pady=(10, 0))
+        cutrow = ttk.Frame(tpanel)
+        cutrow.grid(row=5, column=0, columnspan=2, sticky="w")
+        ttk.Label(cutrow, text="      cut mark").pack(side="left")
+        self.tag_cut = tk.StringVar(value="")
+        ttk.Entry(cutrow, textvariable=self.tag_cut, width=3, validate="key",
+                  validatecommand=(self.root.register(lambda new: len(new) <= 1), "%P")
+                  ).pack(side="left", padx=(6, 6))
+        ttk.Label(cutrow, text="one sign, like .   (may stay empty)",
+                  foreground=GREY).pack(side="left")
         self.set_tag_btn = ttk.Button(tpanel, text="Set tag", command=self.apply_set_tag)
-        self.set_tag_btn.grid(row=4, column=0, columnspan=2, pady=(12, 2), sticky="ew")
+        self.set_tag_btn.grid(row=6, column=0, columnspan=2, pady=(10, 2), sticky="ew")
         self.change_tag_btn = ttk.Button(tpanel, text="Change tag to new tag",
                                          command=self.apply_change_tag)
-        self.change_tag_btn.grid(row=5, column=0, columnspan=2, pady=2, sticky="ew")
+        self.change_tag_btn.grid(row=7, column=0, columnspan=2, pady=2, sticky="ew")
         self.tag_label = ttk.Label(tpanel, text="", foreground=GREY, wraplength=250,
                                    justify="left")
-        self.tag_label.grid(row=6, column=0, columnspan=2, sticky="w")
+        self.tag_label.grid(row=8, column=0, columnspan=2, sticky="w")
         ttk.Label(tpanel, text="left click a sign = the tag starts\n"
                                "there and runs to the end of the\n"
-                               "name\n"
-                               "right click a sign = the same for\n"
-                               "the new tag (or type one)\n\n"
+                               "name; right click = the same for\n"
+                               "the new tag. Or type one: 16 signs.\n\n"
                                "Set tag puts the tag behind the\n"
-                               "name in the ticked lines.\n"
-                               "Change tag swaps it for the new\n"
-                               "tag wherever a ticked line has it.",
-                  foreground=GREY, justify="left").grid(row=7, column=0, columnspan=2,
-                                                        sticky="w", pady=(10, 0))
+                               "name in the ticked lines. Change\n"
+                               "tag swaps it for the new tag.\n\n"
+                               "A name is 16 signs. With the box\n"
+                               "ticked, a full name gives up its\n"
+                               "end: ESKIMO GAMES+11P and /BLZ\n"
+                               "make ESKIMO GAMES/BLZ.",
+                  foreground=GREY, justify="left").grid(row=9, column=0, columnspan=2,
+                                                        sticky="w", pady=(8, 0))
 
         # directory pane, shared by all tabs: a canvas that scrolls if the
         # directory is long, and grows with the window
@@ -1267,8 +1400,11 @@ class App:
         """A tag: its signs drawn as the C64 shows them, and a box to type one."""
         tk, ttk = self.tk, self.ttk
         ttk.Label(parent, text=label).grid(row=row, column=0, sticky="w", pady=(6, 0))
-        ttk.Entry(parent, textvariable=var, width=18).grid(row=row, column=1, sticky="w",
-                                                           pady=(6, 0))
+        # A name has 16 signs, so a tag has no more: the box takes 16 characters
+        # and then stops, where 1.2.0 took any number and dropped the whole tag.
+        ttk.Entry(parent, textvariable=var, width=18, validate="key",
+                  validatecommand=(self.root.register(lambda new: len(new) <= NAME_LEN), "%P")
+                  ).grid(row=row, column=1, sticky="w", pady=(6, 0))
         strip = tk.Canvas(parent, width=NAME_LEN * CELL * self.scale + 4,
                           height=CELL * self.scale + 4, bg=self.paper,
                           highlightthickness=1, highlightbackground=GREY)
@@ -1408,8 +1544,14 @@ class App:
             return
         command()
 
-    def set_colours(self, paper=None, ink=None):
-        """Extras menu: draw everything in another two of the sixteen colours."""
+    def set_colours(self, paper=None, ink=None, border=None):
+        """Extras menu: draw everything in another two of the sixteen colours.
+        The border colour is only for the screen picture; the window has none."""
+        if border is not None:
+            self.border = border
+            self.status.configure(text="border colour set: it frames the C64 screen picture")
+            if paper is None and ink is None:
+                return True
         paper, ink = paper or self.paper, ink or self.ink
         if paper == ink:
             self.status.configure(text="background and letters cannot be the same colour")
@@ -1842,6 +1984,11 @@ class App:
             return 0
         if not again:
             self._remember()
+        else:
+            # Another mix replaces the one on screen. Whatever Redo still held
+            # was built on the old mix, and bringing it back would silently
+            # throw this one away.
+            self.redo_stack = []
         self.mask_seed.set(str(seed))
         self.image = self._mask_preview = new
         self.rows = directory(new)
@@ -1964,8 +2111,15 @@ class App:
             return
         var = self.tag_text if which == "tag" else self.new_tag_text
         text = var.get()
+        if len(text) > NAME_LEN:            # set from code, not typed: keep what fits
+            self._tag_guard = True
+            try:
+                var.set(text[:NAME_LEN])
+            finally:
+                self._tag_guard = False
+            text = text[:NAME_LEN]
         text = text.rstrip()                # blanks at the end are padding, not tag
-        ok = text and len(text) <= NAME_LEN and all(32 <= ord(ch) < 127 for ch in text)
+        ok = text and all(32 <= ord(ch) < 127 for ch in text)
         setattr(self, which, text.upper().encode("ascii") if ok else None)
         self._draw_tags()
         self._refresh_apply()
@@ -1978,13 +2132,22 @@ class App:
                 strip.create_image(2 + self._x(i), 2, image=self._glyph_image(code, rev),
                                    anchor="nw")
 
+    def _overwrite(self):
+        """The two overwrite controls as engine arguments, plus a place for the count."""
+        mark = self.tag_cut.get()
+        ok = len(mark) == 1 and 32 <= ord(mark) < 127
+        return dict(overwrite=bool(self.tag_overwrite.get()),
+                    cut_mark=ord(mark.upper()) if ok and self.tag_overwrite.get() else None,
+                    stats={})
+
     def _tag_job(self, run, done_text, room_text):
         """Shared by Set tag and Change tag: consent, engine call, undo, redraw."""
         if self.image is None or not self.tag:
             return 0
         rows = self.ticked_rows()
+        over = self._overwrite()
         try:
-            new, done, no_room = run(rows)
+            new, done, no_room = run(rows, over)
         except DirArtError as exc:
             self._error(exc)
             return 0
@@ -1992,7 +2155,9 @@ class App:
         files = [r for r, a in zip(self.rows, after) if r.kind == "file" and r.name != a.name]
         if not self._consent(files):
             return 0
-        note = done_text.format(done) + (room_text.format(no_room) if no_room else "")
+        cut = over["stats"].get("cut", 0)
+        note = (done_text.format(done) + (f", {cut} of them cut to make room" if cut else "")
+                + (room_text.format(no_room) if no_room else ""))
         self.tag_label.configure(text=note)
         self.status.configure(text=note)
         if done == 0:
@@ -2005,16 +2170,18 @@ class App:
         return done
 
     def apply_set_tag(self):
-        """Put the tag behind the name in every ticked line that has room for it."""
-        return self._tag_job(lambda rows: set_tag(self.image, rows, self.tag),
+        """Put the tag behind the name in every ticked line; where there is no
+        room, leave the line or, with the box ticked, write over its end."""
+        return self._tag_job(lambda rows, over: set_tag(self.image, rows, self.tag, **over),
                              "tag set in {} lines", ", {} have no room for it")
 
     def apply_change_tag(self):
         """Swap the tag for the new tag wherever a ticked line ends with it."""
         if not self.new_tag:
             return 0
-        done = self._tag_job(lambda rows: change_tag(self.image, rows, self.tag, self.new_tag),
-                             "tag changed in {} lines", ", {} have no room for the new tag")
+        done = self._tag_job(
+            lambda rows, over: change_tag(self.image, rows, self.tag, self.new_tag, **over),
+            "tag changed in {} lines", ", {} have no room for the new tag")
         if done:
             self._set_tag_bytes("tag", self.new_tag)        # the lines now carry the new one
         return done
@@ -2070,6 +2237,39 @@ class App:
             initialdir=os.path.dirname(os.path.abspath(self.path)),
             initialfile=f"{stem}.png", filetypes=[("PNG picture", "*.png")])
         return self.save_picture(path) if path else False
+
+    def top_line(self):
+        """The listing line at the top of the directory pane: 0 is the header."""
+        if self.image is None:
+            return 0
+        line = int(round(self.dir_canvas.canvasy(0) / self._y(1)))
+        return max(0, min(line, len(self.rows) + 1))
+
+    def save_screen_dialog(self):
+        from tkinter import filedialog
+        if self.image is None:
+            self.status.configure(text="open a disk first, then save its picture")
+            return False
+        stem, _ = os.path.splitext(os.path.basename(self.path))
+        path = filedialog.asksaveasfilename(
+            parent=self.root, title="Save one C64 screen of the directory (384 x 272)",
+            defaultextension=".png", initialdir=os.path.dirname(os.path.abspath(self.path)),
+            initialfile=f"{stem}-screen.png", filetypes=[("PNG picture", "*.png")])
+        return self.save_screen(path) if path else False
+
+    def save_screen(self, path, first_line=None):
+        """One C64 screen, 384 x 272 with the border: the 25 lines that start
+        at the top of the directory pane, so what is saved is what is shown."""
+        first = self.top_line() if first_line is None else first_line
+        try:
+            save_screen(path, self.image, first, ink=self.ink, paper=self.paper,
+                        border=self.border)
+        except DirArtError as exc:
+            self._error(exc)
+            return False
+        self.status.configure(
+            text=f"screen picture saved: {os.path.basename(path)} (25 lines from line {first})")
+        return True
 
     def save_picture(self, path):
         """The whole listing, header to blocks free, in the colours on screen."""
@@ -2159,9 +2359,17 @@ def main(argv=None):
     heading = args.header_from is not None or args.id_from is not None
     tagging = args.set_tag is not None or args.change_tag is not None
     changing = bool(mapping) or args.mask is not None or heading or tagging
-    if not changing and args.picture is None:
+    if not changing and args.picture is None and args.screenshot is None:
         raise BadArgs("nothing to do: give --replace FROM=TO, --mask CHAR, --set-tag, "
-                      "--change-tag, --header-from, --id-from or --picture")
+                      "--change-tag, --header-from, --id-from, --picture or --screenshot")
+    if not tagging and (args.tag_overwrite or args.cut_mark is not None):
+        raise BadArgs("--tag-overwrite and --cut-mark only make sense with --set-tag "
+                      "or --change-tag")
+    if args.cut_mark is not None and not args.tag_overwrite:
+        raise BadArgs("--cut-mark only makes sense with --tag-overwrite")
+    if args.screenshot is None and args.screenshot_from is not None:
+        raise BadArgs("--screenshot-from only makes sense with --screenshot")
+    cut_mark = parse_char(args.cut_mark) if args.cut_mark is not None else None
     if args.mask is None and (args.mask_from is not None or args.seed is not None
                               or args.mask_mode is not None):
         raise BadArgs("--mask-from, --mask-mode and --seed only make sense with --mask")
@@ -2189,13 +2397,18 @@ def main(argv=None):
         result, filled, left = mask(result, placeholder, mrows, sources=args.mask_from,
                                     seed=args.seed, mode=args.mask_mode or "column")
     tag_notes = []
+    over = dict(overwrite=args.tag_overwrite, cut_mark=cut_mark)
     if swap is not None:
-        result, done, no_room = change_tag(result, chosen, *swap)
+        stats = {}
+        result, done, no_room = change_tag(result, chosen, *swap, stats=stats, **over)
         tag_notes.append(f"tag changed in {done} lines"
+                         + (f", {stats['cut']} of them cut to make room" if stats["cut"] else "")
                          + (f", {no_room} with no room for the new tag" if no_room else ""))
     if new_tag is not None:
-        result, done, no_room = set_tag(result, chosen, new_tag)
+        stats = {}
+        result, done, no_room = set_tag(result, chosen, new_tag, stats=stats, **over)
         tag_notes.append(f"tag set in {done} lines"
+                         + (f", {stats['cut']} of them cut to make room" if stats["cut"] else "")
                          + (f", {no_room} with no room for it" if no_room else ""))
     head = 0
     if heading:
@@ -2219,6 +2432,9 @@ def main(argv=None):
     if args.picture is not None:
         save_picture(args.picture, result)
         log(f"[*] picture -> {args.picture}")
+    if args.screenshot is not None:
+        save_screen(args.screenshot, result, args.screenshot_from or 0)
+        log(f"[*] screenshot -> {args.screenshot}")
 
     if args.dry_run:
         log("[*] dry run -- nothing written")
