@@ -4,9 +4,9 @@ import pytest
 import dirarttool as dt
 
 
-def test_charset_is_the_rom_half():
+def test_charset_is_the_rom():
     cs = dt.charset()
-    assert len(cs) == 2048
+    assert len(cs) == 4096                      # both sets since 1.4.0; the upper one first
     assert dt.glyph(1) == bytes([0x18, 0x3C, 0x66, 0x7E, 0x66, 0x66, 0x66, 0x00])   # "A"
     assert dt.glyph(0x20) == bytes(8)                                              # space
     assert len(dt.glyph(0xFF)) == 8

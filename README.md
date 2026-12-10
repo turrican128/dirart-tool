@@ -128,6 +128,14 @@ Open the first disk, press F1, open the second disk, press F3. The buffer surviv
 
 The two tag boxes take 16 characters, the length of a name, and blanks in front of a tag are part of it. A name keeps the padding it had. Real files are only touched when you tick them, and the tool asks first, as everywhere else.
 
+### Font: upper case and lower case
+
+The C64 has two character sets. After switching on it shows capitals and graphics; `C=` + `SHIFT` switches to small letters and capitals. The same directory looks different in each, and dir art is drawn for one of them.
+
+Press **F**, or the **Font** button in the toolbar, to draw everything with the other set: the directory, the PETSCII table, the picked signs and the tags. The button always says which set is on. If the art falls apart into letters, it was made for the other one.
+
+Only the drawing changes. The bytes on the disk are the same in both sets, so there is nothing to save and nothing to undo. The two pictures are saved in the set that is on screen.
+
 ### Extras
 
 - **Background colour** and **Letter colour**: the sixteen colours of the machine.
@@ -141,7 +149,7 @@ Everything above changes the picture in the window only. **Save** rewrites the f
 
 Ticking a real file and applying a change that would touch its name asks first, once per disk, because it changes the name you `LOAD`. Closing or opening with unsaved changes asks too.
 
-Keyboard: Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+Z, Ctrl+Y, Ctrl+P, Ctrl+Shift+P, T and U for the ticks, F1 to F7 as above.
+Keyboard: Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+Z, Ctrl+Y, Ctrl+P, Ctrl+Shift+P, T and U for the ticks, F for the font, F1 to F7 as above.
 
 ## Command line
 
@@ -169,6 +177,7 @@ dirarttool disk.d64                                             # the window, wi
 - `--tag-overwrite` lets a tag take the place of the end of a name that has no room for it; `--cut-mark CHAR` ends a word that was cut.
 - `--picture OUT.PNG` saves the resulting listing as a picture. On its own it writes only the picture and leaves the disk alone.
 - `--screenshot OUT.PNG` saves one C64 screen of it, 384 x 272 with the border; `--screenshot-from LINE` picks the line at the top (0 is the header).
+- `--lowercase` draws `--picture` and `--screenshot` with the lowercase set. It changes the picture only, never the disk.
 - `--header-from OTHER.D64` and `--id-from OTHER.D64` put the header, or the five ID characters, of another disk on this one. Give both for header and ID.
 - **Rows.** Without `--rows`, every art row. `--rows 1,2,3` picks rows by the index the listing shows; ranges work too, `--rows 1-7,21`.
 - **Real files.** `--all-rows` is the consent flag. Without it, the default scope skips real files, and naming one in `--rows` is refused with its name in the message, so a build script cannot rename a file by accident. `--rows 7 --all-rows` changes row 7 even though it is a file.
@@ -204,7 +213,7 @@ Saving writes a temporary file next to the target and renames it over, so a cras
 
 ## Where the glyphs come from
 
-The window draws with the uppercase/graphics half of the C64 character ROM (901225-01), 2048 bytes embedded in the source as a compressed blob so the binary needs no file beside it. The ROM ships inside every VICE download; `tools/make_charset.py <chargen.bin>` regenerates the blob from one.
+The window draws with the C64 character ROM (901225-01): 4096 bytes, both sets, embedded in the source as a compressed blob so the binary needs no file beside it. The ROM ships inside every VICE download; `tools/make_charset.py <chargen.bin>` regenerates the blob from one.
 
 ## Limitations
 
@@ -213,7 +222,6 @@ The window draws with the uppercase/graphics half of the C64 character ROM (9012
 - **It does not add, remove or reorder rows**, and it does not edit file types or block counts. A header or ID can be taken over from another disk, not typed in. txt2dirart stamps rows; DirMaster does the rest.
 - **Tags are at the end of a name.** A sign in the middle of a name is the Replacer's job.
 - **It does not paint.** Replacing one character with another across rows is the whole idea; a cell-by-cell editor is a different tool.
-- **Uppercase set only.** Directory art is drawn for the charset a listing uses.
 
 ## Building from source
 

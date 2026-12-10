@@ -30,7 +30,7 @@ import argparse
 import os
 import sys
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 DIR_TRACK = 18
 ENTRY_SIZE = 32
@@ -632,7 +632,7 @@ def _png(width, scanlines):
             + chunk(b"IEND", b""))
 
 
-def _text_rows(lines, ink, paper, scale):
+def _text_rows(lines, ink, paper, scale, lower=False):
     """The pixel rows of listing lines, 40 columns wide: lists of RGB bytes."""
     on, off = _rgb(ink) * scale, _rgb(paper) * scale
     strips = {}                         # (code, reversed, pixel row) -> scaled RGB bytes
@@ -640,7 +640,7 @@ def _text_rows(lines, ink, paper, scale):
     def strip(code, rev, y):
         key = (code, rev, y)
         if key not in strips:
-            bits = glyph(code)[y]
+            bits = glyph(code, lower)[y]
             strips[key] = b"".join(
                 on if bool(bits & (0x80 >> x)) != rev else off for x in range(8))
         return strips[key]
@@ -653,7 +653,7 @@ def _text_rows(lines, ink, paper, scale):
     return rows
 
 
-def picture_png(data, ink="#867ade", paper="#40318d", scale=2):
+def picture_png(data, ink="#867ade", paper="#40318d", scale=2, lower=False):
     """The whole directory as a PNG file's bytes, drawn with the C64 glyphs:
     every line from the header to blocks free, however long the directory."""
     margin = 8 * scale
@@ -661,7 +661,7 @@ def picture_png(data, ink="#867ade", paper="#40318d", scale=2):
     blank = b"\x00" + _rgb(paper) * width
     side = _rgb(paper) * margin
     rows = [blank] * margin
-    rows += [b"\x00" + side + row + side for row in _text_rows(listing_screen(data), ink, paper, scale)]
+    rows += [b"\x00" + side + row + side for row in _text_rows(listing_screen(data), ink, paper, scale, lower)]
     rows += [blank] * margin
     return _png(width, rows)
 
@@ -679,7 +679,8 @@ def screen_lines(data):
     return listing_screen(data) + [ready]
 
 
-def screen_png(data, first_line=0, ink="#867ade", paper="#40318d", border=None):
+def screen_png(data, first_line=0, ink="#867ade", paper="#40318d", border=None,
+               lower=False):
     """One C64 screen of the directory as a PNG: 384 x 272, border included.
 
     A screen holds 25 lines. `first_line` is the listing line at the top:
@@ -696,14 +697,15 @@ def screen_png(data, first_line=0, ink="#867ade", paper="#40318d", border=None):
     left = edge * SCREEN_LEFT
     right = edge * (width - SCREEN_LEFT - LIST_COLUMNS * 8)
     rows = [full] * SCREEN_TOP
-    rows += [b"\x00" + left + row + right for row in _text_rows(shown, ink, paper, 1)]
+    rows += [b"\x00" + left + row + right for row in _text_rows(shown, ink, paper, 1, lower)]
     rows += [full] * (height - len(rows))
     return _png(width, rows)
 
 
-def save_screen(path, data, first_line=0, ink="#867ade", paper="#40318d", border=None):
+def save_screen(path, data, first_line=0, ink="#867ade", paper="#40318d", border=None,
+                lower=False):
     """Write the screen picture; a failure is a CannotWrite like any save."""
-    png = screen_png(data, first_line, ink, paper, border)
+    png = screen_png(data, first_line, ink, paper, border, lower)
     try:
         with open(path, "wb") as fh:
             fh.write(png)
@@ -711,9 +713,9 @@ def save_screen(path, data, first_line=0, ink="#867ade", paper="#40318d", border
         raise CannotWrite(f"cannot write {path}: {exc}")
 
 
-def save_picture(path, data, ink="#867ade", paper="#40318d", scale=2):
+def save_picture(path, data, ink="#867ade", paper="#40318d", scale=2, lower=False):
     """Write the directory picture; a failure is a CannotWrite like any save."""
-    png = picture_png(data, ink, paper, scale)
+    png = picture_png(data, ink, paper, scale, lower)
     try:
         with open(path, "wb") as fh:
             fh.write(png)
@@ -786,50 +788,64 @@ def write_atomically(out, data):
 # rendering rules: name bytes -> cells, and the glyphs to draw them with
 # --------------------------------------------------------------------------
 
-# The uppercase/graphics half of the C64 character ROM (901225-01), 2048
-# bytes, zlib-compressed and base64-encoded so the binary needs no file next
-# to it. Regenerate with tools/make_charset.py <chargen.bin>.
+# The C64 character ROM (901225-01), 4096 bytes, zlib-compressed and
+# base64-encoded so the binary needs no file next to it. It holds the two sets
+# of the machine one after the other: uppercase with graphics, the one a
+# listing shows after switching on, then lowercase with uppercase, the one
+# C= + SHIFT switches to. Regenerate with tools/make_charset.py <chargen.bin>.
 CHARSET_B64 = (
-    "eNpdVD1rG0sUnSCQUggpvGoKEf2FhYBRMUhdfoewYV4RY1w5Lsx+oMJxJYxTvAEH/Y7XSWwhDIb9"
-    "CwoqpnpEQkVWIHLfuXdnbSVHuzt7P8+5w6yMvbgYnxqljY2tterGWr6UsePx2Bp1fQ7v+bWKx+Pr"
-    "8TgO65jjFxZxRKXOaIZR79vA+UCh5hK1aiyI1dnn5NPZ2ZmyV3F8wfmWYYSv6sdmR2yuQ3/TRDyW"
-    "vlrZkF8tWqHXp+Qz+sFArRIv8uJmW0fgMxHDqPZf0U10elCGdbWNwqDSUr2LkiR6p2qITwmP2NYS"
-    "flbpIXTcaHVq0dd+hC4z+NuOFGgkD94o0m2Fu413FBoyVhrGWr80R0DFR2RKNUQo+l1c8VxaD6AA"
-    "um2zLfpts8fzNzvvbdJsYt9vmmxjX244P4YelozZ+eJ1yHGeQQmvFt4OSCLdEXoWcKnbIL4UHl0l"
-    "EuHxtjdMkt5Q6YDa/+dSv0YB7QC4VxseQfe6LRlxsFlhnQuI5qvLQa/TajRand7gcsWeEGkIlIkB"
-    "80JwkiTJsPc2nB8cEKVa3Z7WuY+NiX2OfJw83jdr+dw1A3gOroMQIjzm8yji+3WuxvDq5ERRMup3"
-    "W4039UybgIqejqatFM0Dnp8/fOC7EcBBtunXodys5mntB1W/X+2j6gJiV73KUtcnQ2gkT/TWzsqW"
-    "vJp3FdAKeE0+Ukr1blZOnoe5w/kuy+A7juXu/n7mcvK5y5xzNHGOL8rdbMb+2wd4H24pm81uZ7Ms"
-    "rDOO3zvEEZW63DNy+r4DHpaEmilqaSbI6PFL+vXx8ZHcXZbdc75j5MJX9WNzKzbXoX++RzyTvp5c"
-    "yK8WT+j1Nf2CfjBQS+JFXrbf+QJ8ecHIafdfMSm+NShnXbucMKi0pB9FmhY/qIb4SHjEdk7h58gv"
-    "oGPi6ZtDX/cvdOXLf9ycQCN58BaF3xHuHd5RmKvcScPM+5fmCFB2REZ0EKHod3/Hc3m/hALodvud"
-    "6Hf7Nc+/33536X6PfZ/s2ca+TDg/gx6WjNn54nXBcZ6BhNcL7xYkhd8KPQuY+h2Ip8Ljq0Q5Nz/X"
-    "izRdL8gH1P4/l/q1CNgFwN3v8gh+vSllxGW3j3UkUGrUny7X2/JwKLfr5bTPnhA5CCjPgPyF4ClN"
-    "08X6Zzg/OCBE5WbtvdFZnmfaIB8nj/fNOT53+wCeg+sgRCk8RqOi4Pt1rsPi7umJVDpfbcrDr3qm"
-    "bsDLp0+/Iagdjaqv//n5EMBBttWbRqvbHyW1H1SrVbWPxN+a2FWvVsvXJ0NoJE/01s7Klryatx9Q"
-    "BrwmHylV9W5WTp6HucP55j8NqmesY/8D59b8Kg=="
+    "eNrtVr1qG0sUPkGwSiGkcKstRPQKAoNRsUjdfQ4Rw9wixrhyXIj9wYWTyhinuAMOeo7bSWwhDAK9"
+    "goKKrUIkVEQLwud+58ys7RsI3EAgEPJJq9H5mfMzzM43kTk5Gb6KKIxMbIyhkTHypcgMh0MT0fkx"
+    "tMfnFA+H58Nh7Meh2E8M7LDqvCgURPSyARz3CHNOMZeGipiO3iSvj46OyJzF8Yn4G0Gk+Vw8EZsq"
+    "yzzEjwLYY40bkvH+bggJsV4nbxAPAuaSauEXB42wi3xRVxBR44/uqPtqT5HU1YgIjWpIetFNku4L"
+    "qqA60jwqG8P4GAr7qGMU0iuDuOZP1BX1/jIDQhr1g7bbDRuEp4H/mBhxZDRgHIYPwWGg+EkyopoW"
+    "ingnZ9JXGPZQAeo2QUPrN0Fb+g+aL00SBFj3USAy1mUk/jHqkZLRu3xl7ItdeiDNG2reJpJ0w6am"
+    "lwJOwwYSn2qe0Dky4+d5u58k7T6FHpX+66H62/VoeEC9XEsLYbtV1xZ76yXGiYJ5sjzttZv1Wq3e"
+    "bPdOl6LxlpqCohiIHhIcJknSbz/3+wcbhKjeaodhXsRRFBc5/LHzZN2MkX0XeEgfMg+FMONnMul2"
+    "5Xnsq9Y/OzwkTgadVr32rOpp7eHS85NuXUUTj/n84ECemocYReb7/W69nKSVHqk6HbeO1AJUdrF2"
+    "u7DaGZpG/bTeSulk9avyLj3qHo/OTyrlajWdUvqR3H5/73Ze99SW2+vrsc25yG1mreULa+XLuR2P"
+    "RX95A+3NJWfj8eV4nPlxLPZrCzusOi8vBDl/3AI3M8acK8zlsSLj27fp+9vbW7bvsuxa/K0g13wu"
+    "nogblWUe4ucl7JnGLdh6fzcUjFjv07eIBwFzWbXwy8ptsUC+fCHIeftpcbH4UONc6trmjEY1JH9e"
+    "pOniM1dQHWsela0lfCwXU9RxUfAHi7j2H9SVz/62E0Ya9YN2sSi2jGeL/5iYU241YFYUD8Fh4OxJ"
+    "Mua9Fop41++kr6KYoQLUbcut1m/LlfRfbj7atCyx7helyFiXC/HPUI+UjN7lK+NU7NIDa95C826Q"
+    "ZFFsNL0UcFVskfhK8xTOUffNl9U0TVdTLjwq/ddD9XfhsfWAutOSForVeqctzlodjAMF0aBzNVtt"
+    "dvv9brOaXXVE4y17BecZkD8kuEvTdLr64vcPNgjzbr0qiijM8jwLI/hj58m6WSv7rvSQPmQeCiHC"
+    "z2CwWMjz2Nd++u7ujimdLNe7/X3VU8vj4dXn/8BXOxi4t38+33uIUWR6Vqu3OoOk0iPVcunWkeVd"
+    "U9nFqteLamdoGvXTeiulk9Wvytvx2Hk8Oj+plKrVdErpR3L7/S2HBlc9VrbI8z9RFPRNn3DgKv9D"
+    "xqkLfQC16MEYscjNsO+OL1EHI+dvhG56cg5ToEdxBP2x8Dj13L0AxJjgBoBR3I3GM8pX7gbg4wUi"
+    "u+NeiRdxha6bysiuDsf/ROD//qHIcgFw+n7jHDwHXv3N/9/L/7/a/e9b/F+9vwd2buT5Ufw/twdG"
+    "np/N/89qAVZ+SN/L/8x5ObVTxoGr/A8Zpy70JdSiB2NkIm+KqTu+RF1eOH8rdDOTc5hLPYpz6G+E"
+    "x3nm7gUgxhQ3AIzibjWe1bzuBuDjlSK7416JF3GFrjfKyK4Ox//M4P/pnchyAXD66fYSPAde/c3/"
+    "38v/v9r971v8X72/7u0/sD+K/93bP7c/m//v9yVWfsz/l///BXax+GI="
 )
+CHARSET_BYTES = 4096
 
 _CHARSET = None
 
 
 def charset():
-    """The 2048 ROM bytes, decoded once."""
+    """The ROM bytes of both sets, decoded once."""
     global _CHARSET
     if _CHARSET is None:
         import base64
         import zlib
         _CHARSET = zlib.decompress(base64.b64decode("".join(CHARSET_B64.split())))
-        if len(_CHARSET) != 2048:
+        if len(_CHARSET) != CHARSET_BYTES:
             raise RuntimeError("embedded charset is damaged")
     return _CHARSET
 
 
-def glyph(screen_code):
-    """The 8 bitmap rows of a screen code, bit set = foreground."""
+def glyph(screen_code, lower=False):
+    """The 8 bitmap rows of a screen code, bit set = foreground.
+
+    `lower` reads the lowercase/uppercase set instead of uppercase/graphics.
+    A screen code means another picture there: 1 is A in one set and a in
+    the other, and many graphics signs become capital letters.
+    """
     cs = charset()
-    code = screen_code & 0x7F                 # the ROM half holds 128 glyphs;
-    return cs[code * 8:code * 8 + 8]          # bit 7 of a code means reversed
+    code = screen_code & 0x7F                 # a set holds 128 glyphs;
+    base = CHARSET_BYTES // 2 if lower else 0  # bit 7 of a code means reversed
+    return cs[base + code * 8:base + code * 8 + 8]
 
 
 def petscii_to_screen(b):
@@ -1057,6 +1073,9 @@ def build_parser():
     p.add_argument("--screenshot-from", type=int, metavar="LINE", default=None,
                    help="the listing line at the top of the screenshot: 0 is the "
                         "header (default), 1 the first row")
+    p.add_argument("--lowercase", action="store_true",
+                   help="draw --picture and --screenshot with the lowercase set of the "
+                        "C64 (the one C= + SHIFT switches to); the disk is not changed")
     p.add_argument("--picture", metavar="OUT.PNG",
                    help="save the resulting directory as a picture")
     p.add_argument("--header-from", metavar="OTHER.D64",
@@ -1130,6 +1149,7 @@ class App:
         self.redo_stack = []        # (image, mix number) pairs Undo took away
         self.paper, self.ink = BLUE, LIGHT_BLUE
         self.border = None          # the screen picture's border; None = the letter colour
+        self.lower = False          # which of the two C64 sets is drawn; never touches the disk
         self.tag = None             # the tag (group sign) picked in the Tag tab
         self.new_tag = None         # what Change tag turns it into
         self.src = None             # From, a PETSCII byte
@@ -1201,6 +1221,9 @@ class App:
                                  command=lambda w=which, v=value: self.set_colours(**{w: v}))
             extras.add_cascade(label=label, menu=pick)
         extras.add_separator()
+        extras.add_command(label="Switch font: upper case / lower case", accelerator="F",
+                           command=self.toggle_font)
+        extras.add_separator()
         extras.add_command(label="Save directory as picture...", accelerator="Ctrl+P",
                            command=self.save_picture_dialog)
         extras.add_command(label="Save C64 screen picture (384 x 272)...",
@@ -1219,7 +1242,8 @@ class App:
         root.bind("<Control-p>", lambda e: self.save_picture_dialog())
         root.bind("<Control-P>", lambda e: self.save_screen_dialog())
         # T and U tick and untick every line, except while a box is being typed in.
-        for key, command in (("t", self.tick_all), ("u", self.untick_all)):
+        for key, command in (("t", self.tick_all), ("u", self.untick_all),
+                             ("f", self.toggle_font)):
             for k in (key, key.upper()):
                 root.bind(f"<Key-{k}>", lambda e, c=command: self._plain_key(e, c))
         for wheel in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
@@ -1235,6 +1259,11 @@ class App:
         self.undo_btn.pack(side="left", padx=(12, 0))
         self.redo_btn = ttk.Button(bar, text="Redo", command=self.redo)
         self.redo_btn.pack(side="left", padx=(4, 0))
+        # Which of the machine's two sets the directory is drawn with. The
+        # button says it at a glance and switches it, like the F key.
+        self.font_btn = ttk.Button(bar, text="Font: upper case", width=17,
+                                   command=self.toggle_font)
+        self.font_btn.pack(side="left", padx=(12, 0))
         self.file_label = ttk.Label(bar, text="no disk open", foreground=GREY)
         self.file_label.pack(side="right")
 
@@ -1422,10 +1451,10 @@ class App:
     def _glyph_image(self, screen_code, reversed_, scale=None):
         """A PhotoImage of one glyph, drawn once from the ROM and cached."""
         scale = scale or self.scale
-        key = (screen_code & 0x7F, bool(reversed_), scale)
+        key = (screen_code & 0x7F, bool(reversed_), scale, self.lower)
         img = self._glyphs.get(key)
         if img is None:
-            rows = glyph(screen_code)
+            rows = glyph(screen_code, self.lower)
             ink, paper = (self.paper, self.ink) if reversed_ else (self.ink, self.paper)
             img = self.tk.PhotoImage(width=CELL * scale, height=CELL * scale)
             lines = []
@@ -1543,6 +1572,32 @@ class App:
         if event.widget.winfo_class() in ("TEntry", "Entry"):
             return
         command()
+
+    def toggle_font(self):
+        """F: draw everything with the other of the C64's two sets.
+
+        The same directory looks different in each: one shows capitals and
+        graphics, the other small letters and capitals. Dir art is made for
+        one of them, and switching shows which. Only the drawing changes;
+        the bytes on the disk are the same in both.
+        """
+        self.lower = not self.lower
+        self.font_btn.configure(text="Font: lower case" if self.lower else "Font: upper case")
+        self._redraw_all()
+        self.status.configure(
+            text=("lower case set (C= + SHIFT on the C64)" if self.lower
+                  else "upper case set with graphics (the C64 after switching on)")
+            + " -- only the drawing changed, not the disk")
+        return self.lower
+
+    def _redraw_all(self):
+        """Everything that shows C64 glyphs, after the set or the colours changed."""
+        self._draw_palette()
+        self._redraw_directory()
+        self._draw_picker(self.from_box, self.src)
+        self._draw_picker(self.to_box, self.dst)
+        self._draw_picker(self.mask_box, self.mask_char)
+        self._draw_tags()
 
     def set_colours(self, paper=None, ink=None, border=None):
         """Extras menu: draw everything in another two of the sixteen colours.
@@ -2263,7 +2318,7 @@ class App:
         first = self.top_line() if first_line is None else first_line
         try:
             save_screen(path, self.image, first, ink=self.ink, paper=self.paper,
-                        border=self.border)
+                        border=self.border, lower=self.lower)
         except DirArtError as exc:
             self._error(exc)
             return False
@@ -2274,7 +2329,7 @@ class App:
     def save_picture(self, path):
         """The whole listing, header to blocks free, in the colours on screen."""
         try:
-            save_picture(path, self.image, ink=self.ink, paper=self.paper)
+            save_picture(path, self.image, ink=self.ink, paper=self.paper, lower=self.lower)
         except DirArtError as exc:
             self._error(exc)
             return False
@@ -2367,6 +2422,8 @@ def main(argv=None):
                       "or --change-tag")
     if args.cut_mark is not None and not args.tag_overwrite:
         raise BadArgs("--cut-mark only makes sense with --tag-overwrite")
+    if args.lowercase and args.picture is None and args.screenshot is None:
+        raise BadArgs("--lowercase only makes sense with --picture or --screenshot")
     if args.screenshot is None and args.screenshot_from is not None:
         raise BadArgs("--screenshot-from only makes sense with --screenshot")
     cut_mark = parse_char(args.cut_mark) if args.cut_mark is not None else None
@@ -2430,10 +2487,10 @@ def main(argv=None):
                                             ("ID", args.id_from)) if on)
         log(f"[*] {what} taken over, {head} bytes changed")
     if args.picture is not None:
-        save_picture(args.picture, result)
+        save_picture(args.picture, result, lower=args.lowercase)
         log(f"[*] picture -> {args.picture}")
     if args.screenshot is not None:
-        save_screen(args.screenshot, result, args.screenshot_from or 0)
+        save_screen(args.screenshot, result, args.screenshot_from or 0, lower=args.lowercase)
         log(f"[*] screenshot -> {args.screenshot}")
 
     if args.dry_run:

@@ -1,6 +1,19 @@
 # Changelog
 
-## 1.3.0 - unreleased
+## 1.4.0 - unreleased
+
+Baracuda's mail of 7 December, after calling 1.3.0 a release candidate.
+
+New:
+
+- **F switches the font.** The C64 has two character sets, capitals with graphics and small
+  letters with capitals. F, the Font button in the toolbar or the Extras menu draws
+  everything with the other one, so you can see which set a directory was made for and
+  which signs it uses. Only the drawing changes; the disk is the same in both.
+- Both pictures are saved in the set on screen. Command line: `--lowercase`.
+- The tool now carries the whole character ROM, 4096 bytes, both sets.
+
+## 1.3.0 - 2026-12-06
 
 Baracuda's mails of 6 December, after testing 1.2.0.
 
