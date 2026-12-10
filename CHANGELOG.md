@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 - unreleased
+## 1.4.0 - 2026-12-10
 
 Baracuda's mail of 7 December, after calling 1.3.0 a release candidate.
 
