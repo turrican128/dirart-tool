@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dirarttool: הדרכה צעד אחר צעד</title>
+<style>
+  :root {
+    --blue: #40318d; --light: #867ade;
+    --paper: #f6f4ff; --ink: #1d1a33; --soft: #5b5780; --line: #d9d4f5;
+    --card: #ffffff; --key: #ece9ff; --try: #fff8df; --try-line: #ecd98a;
+    --ok: #2f7d4f; --ok-bg: #e2f4e8; --warn: #8a4b00; --warn-bg: #fdeed8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #17142b; --ink: #ecebff; --soft: #a9a5d6; --line: #35306a;
+      --card: #201c3d; --key: #2c2757; --try: #332c12; --try-line: #6b5a1c;
+      --ok: #8fe0ab; --ok-bg: #173a27; --warn: #f2c27a; --warn-bg: #3d2a10;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Segoe UI", "Arial Hebrew", Arial, "Noto Sans Hebrew", sans-serif;
+    font-size: 18px; line-height: 1.75;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 16px; }
+  header { background: var(--blue); color: #fff; border-bottom: 8px solid var(--light); padding: 46px 0 34px; }
+  header h1 { margin: 0 0 6px; font-size: 2.4rem; }
+  header p { margin: 0; color: #d7d2ff; font-size: 1.15rem; }
+  .ready { font-family: Consolas, "Courier New", monospace; color: var(--light); direction: ltr; text-align: left; margin-top: 22px; font-size: .95rem; }
+  main { padding: 26px 0 60px; }
+  .en, kbd, code { direction: ltr; unicode-bidi: isolate; }
+  .en { font-weight: 600; }
+  kbd {
+    font-family: Consolas, "Courier New", monospace; font-size: .9em; background: var(--key);
+    border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 1px 8px; white-space: nowrap;
+  }
+  code { font-family: Consolas, "Courier New", monospace; font-size: .9em; background: var(--key); border-radius: 5px; padding: 1px 6px; }
+  p { margin: 10px 0; }
+  .lead { font-size: 1.15rem; }
+
+  .toc { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; }
+  .toc b { display: block; margin-bottom: 8px; }
+  .toc ol { margin: 0; padding-right: 22px; columns: 2; column-gap: 30px; }
+  .toc a { color: inherit; text-decoration-color: var(--light); }
+  @media (max-width: 640px) { .toc ol { columns: 1; } }
+
+  section { margin-top: 54px; }
+  .num {
+    display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 10px;
+    background: var(--blue); color: #fff; font-weight: 700; font-size: 1.3rem; margin-left: 12px; vertical-align: middle;
+  }
+  h2 { font-size: 1.7rem; margin: 0 0 6px; }
+  h2 small { display: block; font-size: 1rem; font-weight: 400; color: var(--soft); margin: 6px 58px 0 0; }
+  h3 { font-size: 1.2rem; margin: 30px 0 6px; }
+
+  ol.steps { list-style: none; counter-reset: s; padding: 0; margin: 14px 0; }
+  ol.steps li {
+    counter-increment: s; position: relative; background: var(--card); border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px 62px 12px 16px; margin: 10px 0;
+  }
+  ol.steps li::before {
+    content: counter(s); position: absolute; right: 14px; top: 12px; width: 34px; height: 34px;
+    border-radius: 50%; background: var(--light); color: #fff; font-weight: 700; display: grid; place-items: center;
+  }
+
+  .try { background: var(--try); border: 1px solid var(--try-line); border-radius: 12px; padding: 14px 18px; margin: 18px 0; }
+  .try > b:first-child { display: block; margin-bottom: 4px; }
+  .note { background: var(--card); border: 1px solid var(--line); border-right: 6px solid var(--light); border-radius: 10px; padding: 12px 16px; margin: 16px 0; }
+  .good { background: var(--ok-bg); color: var(--ok); border-radius: 10px; padding: 10px 16px; margin: 16px 0; font-weight: 600; }
+  .careful { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 16px; margin: 16px 0; }
+
+  /* C64 screens drawn by the tool: crisp pixels, shown at twice their size */
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0; }
+  .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 16px 0; }
+  @media (max-width: 700px) { .pair, .trio { grid-template-columns: 1fr; } }
+  figure { margin: 0; }
+  figure img.c64 { width: 100%; height: auto; image-rendering: pixelated; border-radius: 8px; display: block; }
+  figure.one { max-width: 560px; margin: 16px auto; }
+  .stack { display: grid; gap: 14px; margin: 16px auto; max-width: 620px; }
+  figcaption { color: var(--soft); font-size: .92rem; margin-top: 6px; text-align: center; }
+  figcaption b { color: var(--ink); }
+
+  /* a window screenshot with numbered marks on it */
+  .shot { position: relative; direction: ltr; margin: 18px 0 8px; }
+  .shot img { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 10px; }
+  .shot i {
+    position: absolute; transform: translate(-50%, -50%); width: 30px; height: 30px; border-radius: 50%;
+    background: #ffcc33; color: #222; font-style: normal; font-weight: 800; display: grid; place-items: center;
+    border: 2px solid #222; font-size: .95rem; box-shadow: 0 2px 6px rgba(0,0,0,.4);
+  }
+  @media (max-width: 560px) { .shot i { width: 22px; height: 22px; font-size: .72rem; } }
+  ol.legend { padding-right: 24px; }
+  ol.legend li { margin: 4px 0; }
+  ol.legend li::marker { font-weight: 800; }
+
+  table { width: 100%; border-collapse: collapse; margin: 14px 0; background: var(--card); }
+  th, td { border: 1px solid var(--line); padding: 9px 12px; text-align: right; vertical-align: top; }
+  th { background: var(--key); }
+  td.k { text-align: center; white-space: nowrap; width: 150px; }
+  td.c { direction: ltr; text-align: left; font-family: Consolas, "Courier New", monospace; font-size: .86rem; width: 46%; }
+  td.c.n { width: 24%; white-space: nowrap; }
+  pre {
+    direction: ltr; text-align: left; background: var(--blue); color: #e8e5ff; border-radius: 10px;
+    padding: 16px 18px; overflow-x: auto; font-family: Consolas, "Courier New", monospace; font-size: .9rem; line-height: 1.6;
+  }
+  pre .c { color: var(--light); }
+  dl dt { font-weight: 700; margin-top: 16px; }
+  dl dd { margin: 4px 0 0; }
+  .top { display: inline-block; margin-top: 18px; font-size: .9rem; color: var(--soft); }
+  footer { border-top: 1px solid var(--line); color: var(--soft); font-size: .92rem; padding: 18px 0 40px; }
+</style>
+</head>
+<body id="top">
+
+<header>
+  <div class="wrap">
+    <h1><span class="en">dirarttool</span>: הדרכה צעד אחר צעד</h1>
+    <p>כל מה שהכלי יודע לעשות, עם תרגיל קטן לכל דבר. לוקח בערך חצי שעה.</p>
+    <div class="ready">LOAD"$",8<br>READY.</div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<p class="lead">ההדרכה הזאת בנויה כמו שיעורים קצרים. בכל שיעור יש הסבר, צעדים ממוספרים, ותרגיל שעושים על אחד משני הדיסקים שמגיעים עם הכלי. אפשר לעבור עליה מההתחלה ועד הסוף, ואפשר לקפוץ ישר לשיעור שצריך.</p>
+
+<div class="note">אי אפשר להרוס כלום. שום דבר לא נכתב לדיסק עד שלוחצים <span class="en">Save</span>, ו־<span class="en">Undo</span> מחזיר כל צעד אחורה. אז תנסו בלי לחשוש.</div>
+
+<div class="toc">
+  <b>מה בהדרכה</b>
+  <ol>
+    <li><a href="#l0">מתחילים: פותחים דיסק</a></li>
+    <li><a href="#l1">מכירים את המסך</a></li>
+    <li><a href="#l2">Replace: להחליף סימן בסימן</a></li>
+    <li><a href="#l3">Mask: למלא חורים בערבוב</a></li>
+    <li><a href="#l4">Tag: סימן הקבוצה שבסוף השם</a></li>
+    <li><a href="#l5">Header ו־ID: מדיסק לדיסק</a></li>
+    <li><a href="#l6">Font: אותיות גדולות או קטנות</a></li>
+    <li><a href="#l7">Extras: צבעים ותמונות</a></li>
+    <li><a href="#l8">שמירה, Undo ו־Redo</a></li>
+    <li><a href="#l9">כל קיצורי המקלדת</a></li>
+    <li><a href="#l10">שורת פקודה, למי שרוצה</a></li>
+    <li><a href="#l11">משהו לא עובד?</a></li>
+  </ol>
+</div>
+
+<!-- ================================================================ 0 -->
+<section id="l0">
+<h2><span class="num">0</span>מתחילים: פותחים דיסק<small>שתי דקות, ואתם בפנים.</small></h2>
+
+<p>ב־<span class="en">C64</span>, כשמקלידים <code>LOAD"$",8</code> ואז <code>LIST</code>, רואים את רשימת הקבצים שבדיסק. אפשר לצייר בתוך הרשימה הזאת: שורות שלא מחזיקות שום קובץ, והשם שלהן הוא בעצם ציור של 16 סימנים. לזה קוראים <span class="en">directory art</span>, או בקיצור <span class="en">dir art</span>.</p>
+<p>הכלי הזה לא מצייר מאפס. הוא עוזר לשנות ציור שכבר קיים, בכל השורות בבת אחת.</p>
+
+<ol class="steps">
+  <li>פותחים את קובץ ה־<span class="en">zip</span>. אין מה להתקין.</li>
+  <li>לחיצה כפולה על <code>dirarttool.exe</code>. נפתח חלון, ומאחוריו חלון שחור קטן. זה בסדר, הוא נסגר יחד עם הכלי.</li>
+  <li>לוחצים <span class="en">Open...</span> ובוחרים קובץ <code>.d64</code>. אפשר גם לגרור את הקובץ מהתיקייה אל תוך החלון.</li>
+</ol>
+
+<div class="try"><b>תרגיל</b>פתחו את <code>dirart projekt disk2.d64</code>. אמורה להופיע רשימה ארוכה עם הלוגו <span class="en">BLAZON</span> למעלה. גללו למטה בגלגלת העכבר עד השורה <code>664 BLOCKS FREE.</code> זה סוף הדיסק.</div>
+
+<p>בתיקייה יש שני דיסקים לתרגול, ושניהם של <span class="en">Baracuda</span>:</p>
+<table>
+  <tr><th>הקובץ</th><th>מה יש בו</th></tr>
+  <tr><td class="c">Baracuda - dir file.d64</td><td>שלוש שורות קצרות. מתאים לשיעור על <span class="en">Replace</span>.</td></tr>
+  <tr><td class="c">dirart projekt disk2.d64</td><td>ציור גדול עם 79 שורות. מתאים לכל השאר.</td></tr>
+</table>
+</section>
+
+<!-- ================================================================ 1 -->
+<section id="l1">
+<h2><span class="num">1</span>מכירים את המסך<small>שמונה דברים שכדאי לזהות לפני שמתחילים.</small></h2>
+
+<div class="shot">
+  <img src="tutorial-he/win-overview.png" alt="חלון הכלי עם הדיסק השני פתוח, ומספרים על החלקים שלו">
+  <i style="left:25.5%;top:9.8%">1</i>
+  <i style="left:56%;top:9.8%">2</i>
+  <i style="left:3.3%;top:30%">3</i>
+  <i style="left:6.2%;top:44%">4</i>
+  <i style="left:28%;top:40%">5</i>
+  <i style="left:82%;top:30%">6</i>
+  <i style="left:33%;top:83%">7</i>
+  <i style="left:26%;top:97%">8</i>
+</div>
+<ol class="legend">
+  <li><b>סרגל הכלים.</b> <span class="en">Open</span>, <span class="en">Save</span>, <span class="en">Save As</span>, <span class="en">Undo</span> ו־<span class="en">Redo</span>.</li>
+  <li><b>כפתור ה־<span class="en">Font</span>.</b> מראה באיזו ערכת סימנים הציור מוצג, ומחליף אותה. על זה בשיעור 6.</li>
+  <li><b>תיבות הסימון.</b> שורה מסומנת היא שורה שהכלי רשאי לשנות. שורות ציור מסומנות מראש.</li>
+  <li><b>מספרי השורות,</b> באפור. הספירה מתחילה מ־0. תצטרכו אותם בשיעור על <span class="en">Mask</span>.</li>
+  <li><b>הספרייה.</b> הדיסק כמו שה־<span class="en">C64</span> מציג אותו. כל סימן כאן הוא כפתור: אפשר ללחוץ עליו.</li>
+  <li><b>הלשוניות.</b> <span class="en">Replace</span>, <span class="en">Mask</span> ו־<span class="en">Tag</span>. כל אחת היא כלי אחר, והספרייה משותפת לכולן.</li>
+  <li><b>טבלת ה־<span class="en">PETSCII</span>.</b> כל 256 הסימנים של ה־<span class="en">C64</span>. גם עליהם אפשר ללחוץ.</li>
+  <li><b>שורת המצב.</b> הכלי כותב כאן מה הוא עשה. שווה להציץ בה אחרי כל פעולה.</li>
+</ol>
+
+<div class="try"><b>תרגיל</b>הזיזו את העכבר מעל סימנים בספרייה, בלי ללחוץ, ותסתכלו על שורת המצב. היא מציגה את הקוד של כל סימן, למשל <code>$C0</code>. שני סימנים שנראים דומים יכולים להיות שני קודים שונים, וזה יהיה חשוב בשיעור הבא.</div>
+
+<h3>מי מסומן ומי לא</h3>
+<p>הכלי מסמן מראש רק <b>שורות ציור</b>: שורות עם 0 בלוקים שאין מאחוריהן מידע, מכל סוג קובץ (<span class="en">DEL</span>, <span class="en">PRG</span>, <span class="en">SEQ</span> ואחרים). <b>קבצים אמיתיים</b> נשארים לא מסומנים, כי שינוי השם שלהם ישבור את מי שטוען אותם. אפשר לסמן אותם ביד, והכלי ישאל לפני שהוא משנה להם שם.</p>
+<table>
+  <tr><th>מקש</th><th>מה הוא עושה</th></tr>
+  <tr><td class="k"><kbd>T</kbd></td><td>מסמן את כל השורות (<span class="en">Tick all</span>)</td></tr>
+  <tr><td class="k"><kbd>U</kbd></td><td>מנקה את כל הסימונים (<span class="en">Untick all</span>)</td></tr>
+</table>
+<p>שניהם נמצאים גם בתפריט <span class="en">Edit</span>.</p>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 2 -->
+<section id="l2">
+<h2><span class="num">2</span><span class="en">Replace</span>: להחליף סימן בסימן<small>כל העיגולים הופכים לאיקסים, בכל השורות יחד.</small></h2>
+
+<p>זה הכלי הכי פשוט, והכי שימושי. בוחרים סימן אחד, בוחרים במה להחליף אותו, ולוחצים כפתור.</p>
+
+<ol class="steps">
+  <li><b>קליק שמאלי</b> על הסימן שרוצים להחליף. הוא מופיע בתיבה <span class="en">From</span>.</li>
+  <li><b>קליק ימני</b> על הסימן שרוצים במקומו. הוא מופיע בתיבה <span class="en">To</span>.</li>
+  <li>לוחצים <span class="en">Apply</span>. בשורת המצב כתוב כמה תאים השתנו.</li>
+</ol>
+<p>אפשר לבחור סימן מהספרייה או מטבלת ה־<span class="en">PETSCII</span> שלמטה, מה שנוח יותר. ולא משנה באיזו שורה לחצתם: ההחלפה קורית בכל השורות המסומנות.</p>
+
+<div class="try"><b>תרגיל: שלוש שורות שיהיו זהות</b>
+פתחו את <code>Baracuda - dir file.d64</code>. שלוש השורות אמורות להיראות אותו דבר, אבל בשורה השנייה יש איקס ובשלישית עיגול ריק.
+<div class="stack">
+  <figure><img class="c64" src="tutorial-he/replace-before.png" alt="שלוש שורות, בכל אחת סימן פנימי אחר"><figcaption><b>לפני.</b> בכל שורה סימן פנימי אחר: עיגול מלא, איקס, עיגול ריק.</figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/replace-half.png" alt="אחרי החלפה אחת, השורה השנייה תוקנה"><figcaption><b>אחרי החלפה אחת.</b> האיקס הפך לעיגול מלא. השורה השלישית עוד לא.</figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/replace-after.png" alt="שלוש שורות זהות"><figcaption><b>אחרי שתיים.</b> שלוש שורות זהות.</figcaption></figure>
+</div>
+<ol>
+  <li>קליק שמאלי על האיקס בשורה 1, קליק ימני על העיגול המלא בשורה 0, ו־<span class="en">Apply</span>.</li>
+  <li>קליק שמאלי על העיגול הריק בשורה 2, ושוב <span class="en">Apply</span>. ה־<span class="en">To</span> נשאר מהפעם הקודמת.</li>
+</ol>
+</div>
+
+<div class="careful"><b>הדבר שהכי מבלבל:</b> החלפה אחת מחליפה סימן אחד. אם יש שלושה סימנים שונים שצריכים להפוך לאותו סימן, עושים החלפה לכל אחד מהם.</div>
+
+<h3>איזה שורות משתנות</h3>
+<p>בלשונית יש בחירה, <span class="en">Rows</span>:</p>
+<table>
+  <tr><th>הבחירה</th><th>מה משתנה</th></tr>
+  <tr><td><span class="en">ticked rows</span></td><td>רק השורות המסומנות. זאת ברירת המחדל.</td></tr>
+  <tr><td><span class="en">all rows</span></td><td>כל השורות, כולל קבצים אמיתיים. הכלי ישאל לפני שהוא נוגע בשם של קובץ.</td></tr>
+</table>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 3 -->
+<section id="l3">
+<h2><span class="num">3</span><span class="en">Mask</span>: למלא חורים בערבוב<small>לוקחים סימנים משורות יפות, מערבבים, וממלאים בהם את החלק הריק.</small></h2>
+
+<p>מציירים "חותמת" שבה המקומות הפנויים מסומנים בסימן זמני, נניח הספרה <code>1</code>. הכלי ממלא כל <code>1</code> בסימן שהוא לוקח משורות שאתם מצביעים עליהן, ומערבב כך שכל שורה תצא שונה. מה שכבר מצויר בחותמת לא זז.</p>
+
+<div class="shot">
+  <img src="tutorial-he/win-mask.png" alt="לשונית Mask: הספרה 1 נבחרה, ושורות 1 עד 7 מסומנות כשורות שלוקחים מהן">
+  <i style="left:68.2%;top:22%">1</i>
+  <i style="left:57.5%;top:27.5%">2</i>
+  <i style="left:68.2%;top:37.6%">3</i>
+  <i style="left:68.2%;top:45.6%">4</i>
+</div>
+
+<ol class="steps">
+  <li>עוברים ללשונית <span class="en">Mask</span>, ו<b>קליק שמאלי</b> על הסימן הזמני, למשל אחד ה־<code>1</code>. הוא מופיע בתיבה <span class="en">Fill</span>.</li>
+  <li><b>קליק ימני</b> על כל שורה שרוצים לקחת ממנה סימנים. ליד השורה מופיע <code>&lt; take</code>. קליק ימני נוסף מבטל. אפשר גם להקליד בתיבה <span class="en">Take from</span>, למשל <code>1-7</code> או <code>1-7,21-27</code>.</li>
+  <li>בוחרים ב־<span class="en">Take</span> איך לקחת. בהתחלה תשאירו <span class="en">same column</span>.</li>
+  <li>לוחצים <span class="en">Mix and fill</span>.</li>
+</ol>
+
+<div class="try"><b>תרגיל: למלא את החותמת</b>
+פתחו את <code>dirart projekt disk2.d64</code>. גללו לשורות 28 עד 48: זאת החותמת, והיא מלאה ב־<code>1</code>.
+<ol>
+  <li>לשונית <span class="en">Mask</span>. קליק שמאלי על אחד ה־<code>1</code>.</li>
+  <li>גללו חזרה למעלה, וקליק ימני על שורות 1 עד 7 (הציור שמסביב ללוגו). או פשוט הקלידו <code>1-7</code>.</li>
+  <li><span class="en">Mix and fill</span>. גללו לשורה 28 ותראו.</li>
+</ol>
+<div class="pair">
+  <figure><img class="c64" src="tutorial-he/mask-before.png" alt="החותמת לפני: מלאה בספרה 1"><figcaption><b>לפני.</b> החותמת מלאה ב־<code>1</code>.</figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/mask-column.png" alt="החותמת אחרי: ה־1 הוחלפו בסימנים מעורבבים"><figcaption><b>אחרי.</b> כל שורה יצאה שונה.</figcaption></figure>
+</div>
+</div>
+
+<h3>לא אהבתם? עוד ערבוב</h3>
+<p>אחרי המילוי הכפתור משנה את שמו ל־<span class="en">Mix again</span>. לוחצים עליו ומקבלים ערבוב חדש, כמה פעמים שרוצים.</p>
+<p>המספר בתיבה <span class="en">Mix no.</span> הוא השם של הערבוב. אם ערבוב מספר 4 היה הכי יפה, מקלידים 4 ומקבלים בדיוק אותו שוב.</p>
+<div class="pair">
+  <figure><img class="c64" src="tutorial-he/mask-column.png" alt="ערבוב מספר 1"><figcaption>ערבוב מספר <b>1</b></figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/mask-column-2.png" alt="ערבוב מספר 2"><figcaption>ערבוב מספר <b>2</b></figcaption></figure>
+</div>
+
+<h3>שלוש דרכים לקחת</h3>
+<table>
+  <tr><th><span class="en">Take</span></th><th>מה זה עושה</th></tr>
+  <tr><td><span class="en">same column</span></td><td>כל תא מקבל סימן שנמצא באותו טור באחת משורות המקור. המילוי נראה כמו הציור שממנו הוא בא.</td></tr>
+  <tr><td><span class="en">any column</span></td><td>כל תא מקבל סימן מכל מקום בשורות המקור. ערבוב חופשי יותר.</td></tr>
+  <tr><td><span class="en">whole pieces</span></td><td>כל רצף של סימנים זמניים מתמלא בקטע שלם משורת מקור אחת, כך שסימנים ששייכים יחד נשארים יחד.</td></tr>
+</table>
+<div class="trio">
+  <figure><img class="c64" src="tutorial-he/mask-column.png" alt="same column"><figcaption><span class="en">same column</span></figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/mask-any.png" alt="any column"><figcaption><span class="en">any column</span></figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/mask-piece.png" alt="whole pieces"><figcaption><span class="en">whole pieces</span></figcaption></figure>
+</div>
+
+<div class="note"><b>שלושה דברים שכדאי לדעת</b>
+<ul>
+  <li>הכלי לא מנחש מאיפה לקחת. בלי שורות מקור הכפתור אפור.</li>
+  <li>ממלאים רק את השורות המסומנות בתיבת הסימון. רוצים למלא רק חלק? נקו את השאר עם <kbd>U</kbd> וסמנו את מה שצריך.</li>
+  <li>אם בשורת המצב כתוב <span class="en">left</span> עם מספר, אלה תאים שלא נמצא להם סימן מתאים. תוסיפו שורות מקור.</li>
+</ul></div>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 4 -->
+<section id="l4">
+<h2><span class="num">4</span><span class="en">Tag</span>: סימן הקבוצה שבסוף השם<small>להוסיף אותו, להעתיק אותו, ולהחליף אותו ביום שעוברים קבוצה.</small></h2>
+
+<p>הרבה שמות בדיסק נגמרים באותה תוספת, למשל <code>BUMSDIBUMS/DELYSID</code>. ה־<code>/DELYSID</code> הוא ה־<span class="en">Tag</span>. בלשונית <span class="en">Tag</span> מטפלים בו.</p>
+
+<div class="shot">
+  <img src="tutorial-he/win-tag.png" alt="לשונית Tag: ה־Tag הישן, החדש, ותיבת הכתיבה על סוף השם">
+  <i style="left:76%;top:22%">1</i>
+  <i style="left:76%;top:29.5%">2</i>
+  <i style="left:68.2%;top:38.6%">3</i>
+  <i style="left:68.2%;top:45.3%">4</i>
+  <i style="left:68.2%;top:49.6%">5</i>
+</div>
+<ol class="legend">
+  <li><b><span class="en">Tag</span>.</b> ה־<span class="en">Tag</span> שעובדים איתו. מתחתיו הוא מצויר כמו ב־<span class="en">C64</span>.</li>
+  <li><b><span class="en">New tag</span>.</b> ה־<span class="en">Tag</span> שיחליף אותו.</li>
+  <li><b>כתיבה על סוף השם,</b> וסימן החיתוך. על זה בהמשך השיעור.</li>
+  <li><b><span class="en">Set tag</span>.</b> מדביק את ה־<span class="en">Tag</span> לשורות המסומנות.</li>
+  <li><b><span class="en">Change tag to new tag</span>.</b> מחליף את הישן בחדש.</li>
+</ol>
+
+<h3>שלוש פעולות</h3>
+<table>
+  <tr><th>רוצים</th><th>עושים</th></tr>
+  <tr><td><b>להעתיק</b> <span class="en">Tag</span> משורה</td><td><b>קליק שמאלי</b> על הסימן הראשון שלו, למשל על ה־<code>/</code>. ה־<span class="en">Tag</span> הוא כל מה שמשם ועד סוף השם. אפשר גם פשוט להקליד אותו.</td></tr>
+  <tr><td><b>להדביק</b> אותו לשורות</td><td>מסמנים את השורות ולוחצים <span class="en">Set tag</span>. הוא נדבק מיד אחרי השם.</td></tr>
+  <tr><td><b>להחליף</b> אותו באחר</td><td><b>קליק ימני</b> על תחילת ה־<span class="en">Tag</span> החדש, או להקליד אותו ב־<span class="en">New tag</span>, ואז <span class="en">Change tag to new tag</span>.</td></tr>
+</table>
+
+<div class="try"><b>תרגיל: עוברים קבוצה</b>
+ב־<code>dirart projekt disk2.d64</code>, גללו לשורה 54. יש שם 12 שורות שנגמרות ב־<code>/BLZ</code>.
+<ol>
+  <li>לשונית <span class="en">Tag</span>. קליק שמאלי על ה־<code>/</code> באחת השורות. בתיבה <span class="en">Tag</span> מופיע <code>/BLZ</code>.</li>
+  <li>הקלידו <code>-triad</code> בתיבה <span class="en">New tag</span>.</li>
+  <li><span class="en">Change tag to new tag</span>.</li>
+</ol>
+<div class="pair">
+  <figure><img class="c64" src="tutorial-he/tag-before.png" alt="12 שורות שנגמרות ב־/BLZ"><figcaption><b>לפני.</b> <code>/BLZ</code> בכל השורות.</figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/tag-after.png" alt="10 שורות הוחלפו ל־TRIAD, שתיים נשארו"><figcaption><b>אחרי.</b> 10 שורות הוחלפו. בשתיים האחרונות אין מקום.</figcaption></figure>
+</div>
+שימו לב לשורת המצב: <span class="en">tag changed in 10 lines, 2 have no room for the new tag</span>.
+</div>
+
+<h3>כשאין מקום: 16 סימנים, לא יותר</h3>
+<p>שם בדיסק הוא 16 סימנים. <code>-TRIAD</code> ארוך בשני סימנים מ־<code>/BLZ</code>, ובשתי השורות האחרונות ה־<span class="en">Tag</span> כבר צמוד לקצה. הכלי משאיר אותן כמו שהן ואומר לכם כמה היו.</p>
+<p>רוצים שה־<span class="en">Tag</span> ייכנס בכל מקרה? מסמנים את התיבה <span class="en">no room: write over the end of the name</span>. עכשיו שם מלא מוותר על הסימנים האחרונים שלו, וה־<span class="en">Tag</span> תמיד נגמר בסימן ה־16.</p>
+<figure class="one"><img class="c64" src="tutorial-he/tag-overwrite.png" alt="כל 12 השורות הוחלפו ל־TRIAD"><figcaption>עם התיבה מסומנת: כל 12 השורות הוחלפו.</figcaption></figure>
+
+<h3>סימן החיתוך</h3>
+<p>כששם נחתך, אפשר לסמן את זה. מקלידים סימן אחד בתיבה <span class="en">cut mark</span>, למשל נקודה, והוא מופיע איפה שהמילה קוצרה.</p>
+<div class="stack">
+  <figure><img class="c64" src="tutorial-he/cut-before.png" alt="שלושה שמות: שניים מלאים ואחד קצר"><figcaption><b>לפני.</b> שני שמות ארוכים ואחד קצר.</figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/cut-after.png" alt="השמות עם /BLZ, הארוכים קוצרו עם נקודה"><figcaption><b>אחרי</b> <span class="en">Set tag</span> עם <code>/BLZ</code> ונקודה כסימן חיתוך.</figcaption></figure>
+</div>
+<table>
+  <tr><th>השם</th><th>התוצאה</th><th>למה</th></tr>
+  <tr><td class="c n">ESKIMO GAMES+11P</td><td class="c n">ESKIMO GAME./BLZ</td><td>השם מלא, אז הסוף שלו מפנה מקום והנקודה מסמנת את החיתוך.</td></tr>
+  <tr><td class="c n">MARIO BROTHERS</td><td class="c n">MARIO BROTH./BLZ</td><td>אותו דבר.</td></tr>
+  <tr><td class="c n">SHORT</td><td class="c n">SHORT/BLZ</td><td>היה מקום, אז שום דבר לא נחתך ואין נקודה.</td></tr>
+</table>
+<p>בלי סימן חיתוך, השורה הראשונה יוצאת <code>ESKIMO GAMES/BLZ</code>.</p>
+
+<div class="good">התיבה כבויה כשמתחילים. שום שם לא נחתך בלי שביקשתם.</div>
+<div class="note">שתי תיבות ה־<span class="en">Tag</span> מקבלות עד 16 תווים. רווחים בתחילת ה־<span class="en">Tag</span> הם חלק ממנו, וככה אפשר להזיז אותו ימינה. שורה שכבר נגמרת ב־<span class="en">Tag</span> לא מקבלת אותו פעמיים.</div>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 5 -->
+<section id="l5">
+<h2><span class="num">5</span><span class="en">Header</span> ו־<span class="en">ID</span>: מדיסק לדיסק<small>להעתיק את כותרת הדיסק מדיסק אחד, ולכתוב אותה על אחר.</small></h2>
+
+<p>השורה העליונה ברשימה היא כותרת הדיסק (<span class="en">Header</span>), ולידה חמשת הסימנים של ה־<span class="en">ID</span>. גם בהם מציירים.</p>
+
+<table>
+  <tr><th>מקש</th><th>מה הוא עושה</th></tr>
+  <tr><td class="k"><kbd>F1</kbd></td><td>מעתיק את הכותרת מהדיסק הפתוח</td></tr>
+  <tr><td class="k"><kbd>F3</kbd></td><td>כותב את הכותרת שהועתקה על הדיסק הפתוח</td></tr>
+  <tr><td class="k"><kbd>F5</kbd></td><td>מעתיק את ה־<span class="en">ID</span></td></tr>
+  <tr><td class="k"><kbd>F7</kbd></td><td>כותב את ה־<span class="en">ID</span></td></tr>
+  <tr><td class="k"><kbd>F2</kbd></td><td>מעתיק כותרת ו־<span class="en">ID</span> יחד</td></tr>
+  <tr><td class="k"><kbd>F4</kbd></td><td>כותב כותרת ו־<span class="en">ID</span> יחד</td></tr>
+</table>
+<p>קל לזכור: בכל זוג, המקש הראשון מעתיק והשני כותב. אותן שש פעולות נמצאות בתפריט <span class="en">Header</span>.</p>
+
+<div class="try"><b>תרגיל: הכותרת של BLAZON על הדיסק הקטן</b>
+<ol>
+  <li>פתחו את <code>dirart projekt disk2.d64</code> ולחצו <kbd>F2</kbd>.</li>
+  <li>פתחו את <code>Baracuda - dir file.d64</code> ולחצו <kbd>F4</kbd>.</li>
+</ol>
+<div class="stack">
+  <figure><img class="c64" src="tutorial-he/header-before.png" alt="הדיסק הקטן עם כותרת ריקה"><figcaption><b>לפני.</b> השורה העליונה ריקה.</figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/header-after.png" alt="הדיסק הקטן עם הכותרת BLAZON וה־ID 2026"><figcaption><b>אחרי.</b> הכותרת <span class="en">BLAZON</span> וה־<span class="en">ID</span> של הדיסק השני.</figcaption></figure>
+</div>
+</div>
+
+<div class="note">מה שהעתקתם נשאר בזיכרון גם כשפותחים דיסק אחר, אז אפשר לכתוב אותה כותרת על כמה דיסקים ברצף. וכמו כל שינוי, זה נכתב לקובץ רק כשלוחצים <span class="en">Save</span>.</div>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 6 -->
+<section id="l6">
+<h2><span class="num">6</span><span class="en">Font</span>: אותיות גדולות או קטנות<small>מקש אחד שמראה בשביל איזו ערכת סימנים הציור נעשה.</small></h2>
+
+<p>ל־<span class="en">C64</span> יש שתי ערכות סימנים. אחרי ההדלקה הוא מציג אותיות גדולות וסימני גרפיקה. <kbd>C=</kbd> + <kbd>SHIFT</kbd> מעביר אותו לאותיות קטנות וגדולות. אותה ספרייה נראית אחרת בכל ערכה, ו־<span class="en">dir art</span> מצויר בשביל אחת מהן.</p>
+
+<p>לוחצים <kbd>F</kbd> והכול מצויר בערכה השנייה. לוחצים שוב וחוזרים. על הכפתור <span class="en">Font</span> בסרגל הכלים תמיד כתוב איזו ערכה פעילה, וגם הוא מחליף.</p>
+
+<div class="pair">
+  <figure><img class="c64" src="tutorial-he/font-upper.png" alt="הלוגו BLAZON בערכת האותיות הגדולות"><figcaption><span class="en">Font: upper case</span>. הלוגו שלם.</figcaption></figure>
+  <figure><img class="c64" src="tutorial-he/font-lower.png" alt="אותו דיסק בערכת האותיות הקטנות, הציור מתפרק לאותיות"><figcaption><span class="en">Font: lower case</span>. הציור מתפרק לאותיות.</figcaption></figure>
+</div>
+
+<div class="try"><b>תרגיל</b>פתחו את <code>dirart projekt disk2.d64</code> ולחצו <kbd>F</kbd>. בתוך הלוגו מופיעות אותיות כמו <span class="en">Q</span> ו־<span class="en">Z</span>. זה הסימן שהציור הזה נעשה בשביל הערכה הראשונה. תסתכלו גם על טבלת ה־<span class="en">PETSCII</span> למטה: היא מתחלפת יחד עם הספרייה, וככה רואים איזה סימנים יש בכל ערכה.</div>
+
+<div class="good">רק הציור משתנה. הדיסק נשאר בדיוק אותו דבר, אז אין מה לשמור ואין מה לבטל.</div>
+<p>אפשר לעבוד בשתי הערכות: <span class="en">Replace</span>, <span class="en">Mask</span> ו־<span class="en">Tag</span> עושים אותו דבר בשתיהן. והמקש <kbd>F</kbd> לא מחליף ערכה בזמן שמקלידים בתיבת טקסט, כך שאפשר להקליד את האות f בתיבת ה־<span class="en">Tag</span>.</p>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 7 -->
+<section id="l7">
+<h2><span class="num">7</span><span class="en">Extras</span>: צבעים ותמונות<small>לשנות את המראה, ולשמור תמונה של מה שיצא.</small></h2>
+
+<h3>צבעים</h3>
+<p>בתפריט <span class="en">Extras</span> יש שלוש בחירות, ובכל אחת 16 הצבעים של ה־<span class="en">C64</span>:</p>
+<table>
+  <tr><th>בתפריט</th><th>מה זה צובע</th></tr>
+  <tr><td><span class="en">Background colour</span></td><td>את הרקע של הספרייה ושל טבלת הסימנים.</td></tr>
+  <tr><td><span class="en">Letter colour</span></td><td>את הסימנים עצמם.</td></tr>
+  <tr><td><span class="en">Border colour (screen picture)</span></td><td>את המסגרת של תמונת המסך. אם לא נוגעים, היא בצבע האותיות, כמו במחשב.</td></tr>
+</table>
+<figure class="one"><img class="c64" src="tutorial-he/colours.png" alt="הדיסק ברקע שחור, אותיות ירוקות ומסגרת אפורה"><figcaption>רקע שחור, אותיות ירוק בהיר, מסגרת אפורה.</figcaption></figure>
+<p>הצבעים משנים רק את התצוגה ואת התמונות שנשמרות. הדיסק לא יודע עליהם.</p>
+
+<h3>שתי תמונות</h3>
+<table>
+  <tr><th>בתפריט</th><th>מקש</th><th>מה נשמר</th></tr>
+  <tr><td><span class="en">Save directory as picture...</span></td><td class="k"><kbd>Ctrl+P</kbd></td><td>כל הרשימה, מהכותרת ועד <code>BLOCKS FREE.</code>, כמה שהיא ארוכה. טוב כדי להראות את כל הדיסק, או לדווח על תקלה.</td></tr>
+  <tr><td><span class="en">Save C64 screen picture (384 x 272)...</span></td><td class="k"><kbd>Ctrl+Shift+P</kbd></td><td>מסך <span class="en">C64</span> אחד עם המסגרת, בגודל הרגיל של צילומי מסך. נכנסות בו 25 שורות.</td></tr>
+</table>
+
+<div class="try"><b>תרגיל: צילום מסך של החותמת</b>
+תמונת המסך מתחילה בשורה שנמצאת בראש חלונית הספרייה. אז:
+<ol>
+  <li>גללו עד ששורה 27 בראש החלונית.</li>
+  <li><kbd>Ctrl+Shift+P</kbd>, ובחרו שם לקובץ.</li>
+</ol>
+קיבלתם תמונה של 25 השורות שמשם. התמונות הקטנות בהדרכה הזאת הן תמונות מסך כאלה.
+</div>
+<p>שתי התמונות נשמרות בצבעים ובערכת הסימנים שמוצגים על המסך. אחרי השורה האחרונה של הדיסק מופיע <code>READY.</code>, כמו במחשב.</p>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 8 -->
+<section id="l8">
+<h2><span class="num">8</span>שמירה, <span class="en">Undo</span> ו־<span class="en">Redo</span><small>מה נכתב לדיסק, ומתי.</small></h2>
+
+<p>כל מה שעשיתם עד עכשיו קרה רק בחלון. הקובץ בדיסק הקשיח משתנה רק כששומרים.</p>
+<table>
+  <tr><th>פעולה</th><th>מקש</th><th>מה היא עושה</th></tr>
+  <tr><td><span class="en">Save</span></td><td class="k"><kbd>Ctrl+S</kbd></td><td>שומר על הקובץ שפתחתם.</td></tr>
+  <tr><td><span class="en">Save As...</span></td><td class="k"><kbd>Ctrl+Shift+S</kbd></td><td>שומר בקובץ חדש, ומציע את השם <code>&lt;name&gt;-dirart.d64</code>. המקורי נשאר כמו שהיה.</td></tr>
+  <tr><td><span class="en">Undo</span></td><td class="k"><kbd>Ctrl+Z</kbd></td><td>מבטל את הצעד האחרון. אפשר שוב ושוב, עד ההתחלה.</td></tr>
+  <tr><td><span class="en">Redo</span></td><td class="k"><kbd>Ctrl+Y</kbd></td><td>מחזיר צעד שבוטל.</td></tr>
+</table>
+<ul>
+  <li>כל עוד יש שינויים שלא נשמרו, כתוב <code>*unsaved</code> בכותרת החלון.</li>
+  <li>אם תנסו לסגור או לפתוח דיסק אחר, הכלי ישאל קודם אם לשמור.</li>
+  <li>כשאין יותר מה לבטל, הכפתור <span class="en">Undo</span> נהיה אפור.</li>
+  <li><span class="en">Undo</span> אחרי ערבוב מחזיר גם את מספר הערבוב.</li>
+</ul>
+<div class="note">עצה: בפעמים הראשונות תשמרו עם <span class="en">Save As</span>. ככה הדיסק המקורי נשאר אצלכם עד שאתם בטוחים בתוצאה.</div>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 9 -->
+<section id="l9">
+<h2><span class="num">9</span>כל קיצורי המקלדת<small>דף אחד להדפיס ולשים ליד המסך.</small></h2>
+<table>
+  <tr><th>מקש</th><th>פעולה</th><th>איפה מוסבר</th></tr>
+  <tr><td class="k"><kbd>Ctrl+O</kbd></td><td>לפתוח דיסק</td><td><a href="#l0">שיעור 0</a></td></tr>
+  <tr><td class="k"><kbd>Ctrl+S</kbd></td><td>לשמור</td><td><a href="#l8">שיעור 8</a></td></tr>
+  <tr><td class="k"><kbd>Ctrl+Shift+S</kbd></td><td>לשמור בשם אחר</td><td><a href="#l8">שיעור 8</a></td></tr>
+  <tr><td class="k"><kbd>Ctrl+Z</kbd></td><td>לבטל צעד (<span class="en">Undo</span>)</td><td><a href="#l8">שיעור 8</a></td></tr>
+  <tr><td class="k"><kbd>Ctrl+Y</kbd></td><td>להחזיר צעד (<span class="en">Redo</span>)</td><td><a href="#l8">שיעור 8</a></td></tr>
+  <tr><td class="k"><kbd>T</kbd></td><td>לסמן את כל השורות</td><td><a href="#l1">שיעור 1</a></td></tr>
+  <tr><td class="k"><kbd>U</kbd></td><td>לנקות את כל הסימונים</td><td><a href="#l1">שיעור 1</a></td></tr>
+  <tr><td class="k"><kbd>F</kbd></td><td>להחליף ערכת סימנים</td><td><a href="#l6">שיעור 6</a></td></tr>
+  <tr><td class="k"><kbd>F1</kbd> / <kbd>F3</kbd></td><td>להעתיק / לכתוב כותרת</td><td><a href="#l5">שיעור 5</a></td></tr>
+  <tr><td class="k"><kbd>F5</kbd> / <kbd>F7</kbd></td><td>להעתיק / לכתוב <span class="en">ID</span></td><td><a href="#l5">שיעור 5</a></td></tr>
+  <tr><td class="k"><kbd>F2</kbd> / <kbd>F4</kbd></td><td>להעתיק / לכתוב את שניהם</td><td><a href="#l5">שיעור 5</a></td></tr>
+  <tr><td class="k"><kbd>Ctrl+P</kbd></td><td>תמונה של כל הרשימה</td><td><a href="#l7">שיעור 7</a></td></tr>
+  <tr><td class="k"><kbd>Ctrl+Shift+P</kbd></td><td>תמונת מסך <span class="en">C64</span></td><td><a href="#l7">שיעור 7</a></td></tr>
+</table>
+<h3>והעכבר</h3>
+<table>
+  <tr><th>בלשונית</th><th>קליק שמאלי</th><th>קליק ימני</th></tr>
+  <tr><td><span class="en">Replace</span></td><td>הסימן להחליף (<span class="en">From</span>)</td><td>הסימן החדש (<span class="en">To</span>)</td></tr>
+  <tr><td><span class="en">Mask</span></td><td>הסימן הזמני (<span class="en">Fill</span>)</td><td>לקחת מהשורה הזאת, או להפסיק</td></tr>
+  <tr><td><span class="en">Tag</span></td><td>ה־<span class="en">Tag</span> מתחיל כאן</td><td>ה־<span class="en">Tag</span> החדש מתחיל כאן</td></tr>
+</table>
+<p>גלגלת העכבר גוללת את הספרייה בכל הלשוניות.</p>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 10 -->
+<section id="l10">
+<h2><span class="num">10</span>שורת פקודה, למי שרוצה<small>אותו כלי בלי חלון. נוח כשבונים דיסק מתוך סקריפט.</small></h2>
+
+<p>אם אתם עובדים רק עם החלון, אפשר לדלג על השיעור הזה. כל מה שיש כאן כבר למדתם.</p>
+<pre><span class="c"># להחליף שני סימנים בכל שורות הציור</span>
+dirarttool disk.d64 --replace D6=D1 --replace D7=D1
+
+<span class="c"># רק להראות מה ייצא, בלי לכתוב כלום</span>
+dirarttool disk.d64 --replace 0=- --rows 1-3 --dry-run
+
+<span class="c"># למלא כל 1 בחתיכות שלמות משורות 1 עד 7, לקובץ חדש</span>
+dirarttool disk.d64 --mask 1 --mask-from 1-7 --mask-mode piece -o out.d64
+
+<span class="c"># להחליף את סימן הקבוצה, גם איפה שאין מקום</span>
+dirarttool disk.d64 --change-tag hex:2F424C5A=-triad --tag-overwrite --cut-mark .
+
+<span class="c"># כותרת ו-ID מדיסק אחר</span>
+dirarttool disk.d64 --header-from other.d64 --id-from other.d64
+
+<span class="c"># תמונת מסך של 25 שורות משורה 27, בערכת האותיות הקטנות</span>
+dirarttool disk.d64 --screenshot shot.png --screenshot-from 27 --lowercase</pre>
+
+<table>
+  <tr><th>האפשרות</th><th>מה היא עושה</th></tr>
+  <tr><td class="c">--replace FROM=TO</td><td>מחליף סימן. אפשר לחזור עליה כמה פעמים.</td></tr>
+  <tr><td class="c">--mask CHAR --mask-from ROWS</td><td>ממלא את הסימן הזמני משורות המקור.</td></tr>
+  <tr><td class="c">--mask-mode column|any|piece</td><td>איך לקחת: אותו טור, כל טור, או חתיכות שלמות.</td></tr>
+  <tr><td class="c">--seed N</td><td>מספר הערבוב, כדי לקבל אותו שוב.</td></tr>
+  <tr><td class="c">--set-tag TAG</td><td>מדביק <span class="en">Tag</span> אחרי השם.</td></tr>
+  <tr><td class="c">--change-tag OLD=NEW</td><td>מחליף <span class="en">Tag</span> באחר.</td></tr>
+  <tr><td class="c">--tag-overwrite</td><td>כשאין מקום, כותב על סוף השם.</td></tr>
+  <tr><td class="c">--cut-mark CHAR</td><td>סימן החיתוך.</td></tr>
+  <tr><td class="c">--header-from / --id-from</td><td>לוקח כותרת או <span class="en">ID</span> מדיסק אחר.</td></tr>
+  <tr><td class="c">--rows 1,2,5-7</td><td>רק השורות האלה. בלי זה: כל שורות הציור.</td></tr>
+  <tr><td class="c">--all-rows</td><td>מרשה לגעת גם בקבצים אמיתיים.</td></tr>
+  <tr><td class="c">--picture OUT.PNG</td><td>תמונה של כל הרשימה.</td></tr>
+  <tr><td class="c">--screenshot OUT.PNG</td><td>תמונת מסך <span class="en">C64</span>. <code>--screenshot-from</code> בוחר את השורה הראשונה.</td></tr>
+  <tr><td class="c">--lowercase</td><td>התמונות בערכת האותיות הקטנות.</td></tr>
+  <tr><td class="c">--dry-run</td><td>מציג את התוצאה ולא כותב כלום.</td></tr>
+  <tr><td class="c">-o OUT.D64</td><td>כותב לקובץ חדש. בלי זה הכלי כותב על הקובץ עצמו.</td></tr>
+  <tr><td class="c">-q</td><td>בלי הודעות.</td></tr>
+</table>
+<p>סימן כותבים בשתי ספרות <span class="en">hex</span> (כמו <code>D6</code>) או כתו אחד (כמו <code>X</code>). <span class="en">Tag</span> כותבים באותיות רגילות, או כ־<code>hex:2F44...</code> לכל סימן אחר.</p>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+<!-- ================================================================ 11 -->
+<section id="l11">
+<h2><span class="num">11</span>משהו לא עובד?<small>השאלות שעולות הכי הרבה.</small></h2>
+<dl>
+  <dt>לחצתי <span class="en">Apply</span> ולא כל הסימנים השתנו.</dt>
+  <dd>הכלי מחליף רק את הסימן שב־<span class="en">From</span>. שני סימנים שנראים דומים הם שני קודים שונים. העבירו את העכבר מעל כל אחד ותסתכלו בשורת המצב, ואז עשו החלפה לכל קוד.</dd>
+
+  <dt>כפתור אפור ואי אפשר ללחוץ עליו.</dt>
+  <dd>חסר לו משהו. ב־<span class="en">Replace</span>: סימן ב־<span class="en">From</span>, סימן אחר ב־<span class="en">To</span>, ולפחות שורה אחת מסומנת. ב־<span class="en">Mask</span>: סימן ב־<span class="en">Fill</span>, שורות מקור, ושורה מסומנת. ב־<span class="en">Tag</span>: <span class="en">Tag</span> ושורה מסומנת.</dd>
+
+  <dt>לא כל השורות מסומנות כשאני פותח דיסק.</dt>
+  <dd>אלה שורות שהכלי חושב שהן קבצים אמיתיים, למשל שורה עם מספר בלוקים שאינו 0. אם אתם יודעים שזה ציור, סמנו אותן ביד או לחצו <kbd>T</kbd>.</dd>
+
+  <dt>ה־<span class="en">Tag</span> לא נוסף לחלק מהשורות.</dt>
+  <dd>אין בהן מקום: השם יחד עם ה־<span class="en">Tag</span> ארוך מ־16 סימנים. סמנו את התיבה <span class="en">no room: write over the end of the name</span>.</dd>
+
+  <dt>לחצתי <kbd>F</kbd> והציור נראה שבור.</dt>
+  <dd>זה בסדר, ואפילו שימושי: עכשיו אתם יודעים שהציור נעשה בשביל הערכה השנייה. לחצו <kbd>F</kbd> שוב. הדיסק לא השתנה.</dd>
+
+  <dt>אפשר להרוס משחק או דמו שנמצא על הדיסק?</dt>
+  <dd>את התוכן של הקבצים לא, הכלי לא נוגע בו. אפשר לשנות שם של קובץ אמיתי, ואז מי שטוען אותו לפי השם לא ימצא אותו. בגלל זה קבצים אמיתיים לא מסומנים מראש, והכלי שואל לפני שהוא משנה להם שם.</dd>
+
+  <dt>איזה דיסקים הוא פותח?</dt>
+  <dd>קובצי <code>.d64</code> של 35 או 40 מסילות. דיסק שהספרייה שלו פגומה הוא מסרב לפתוח.</dd>
+
+  <dt>הוא יודע להוסיף שורות או לצייר תא תא?</dt>
+  <dd>לא. בשביל זה יש <span class="en">DirMaster</span>. הכלי הזה עושה שינויים רוחביים בציור שכבר קיים.</dd>
+</dl>
+<a class="top" href="#top">חזרה למעלה</a>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="en">dirarttool</span>, גרסה 1.4.0. הרעיון ודיסקי הבדיקה של <span class="en">Baracuda/Blazon</span>, הקוד של <span class="en">DR.J/Delysid</span>. יש גם <a href="guide-he.html">מדריך קצר</a>, ו־<span class="en">README</span> מלא באנגלית.
+  </div>
+</footer>
+
+</body>
+</html>
