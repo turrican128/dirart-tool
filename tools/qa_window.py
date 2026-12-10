@@ -195,12 +195,22 @@ def main():
     import struct
     screened = (app.save_screen(screen)
                 and struct.unpack(">II", open(screen, "rb").read()[16:24]) == (384, 272))
+    # 1.4.0: F switches between the two sets of the machine, and only the drawing
+    before = app.image
+    cells = len(c.find_withtag("cell"))
+    low = app.toggle_font() is True and app.font_btn["text"] == "Font: lower case"
+    lowshot = os.path.join(tmp, "lower.png")
+    lowpic = app.save_screen(lowshot, 0) and open(lowshot, "rb").read() == dt.screen_png(
+        app.image, 0, lower=True)
+    up = app.toggle_font() is False and app.font_btn["text"] == "Font: upper case"
+    font = (low and lowpic and up and app.image is before and len(c.find_withtag("cell")) == cells)
     app.notebook.select(0)
     check(9, ok and shown and changed == 10 and undone and redone and pictured and ticks
-          and coloured and limited and over and screened and not app.dirty,
+          and coloured and limited and over and screened and font and not app.dirty,
           "report on 1.1.0: all five ID signs and BLOCKS FREE shown, every line ticked, "
           "tag /BLZ -> -TRIAD in 10 lines (12 with overwrite), tag box stops at 16, Undo greys "
-          "out, Redo, picture, 384 x 272 screen picture, tick/untick, colours")
+          "out, Redo, picture, 384 x 272 screen picture, tick/untick, colours, F switches "
+          "the font and leaves the disk alone")
     app.open_path(fresh if sys.platform == "win32" else bara)
     app.set_from(0xD6)
     app.set_to(0xD1)

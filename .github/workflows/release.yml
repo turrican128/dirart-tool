@@ -111,6 +111,12 @@ jobs:
           python dirarttool.py mask-in.d64 --change-tag hex:2F424C5A=-triad --tag-overwrite --cut-mark . -o over-py.d64 --screenshot over-py.png --screenshot-from 54
           cmp over-bin.d64 over-py.d64
           cmp over-bin.png over-py.png
+          # 1.4.0: the lowercase set must be in the bundle as well
+          "$BIN" mask-in.d64 --screenshot low-bin.png --picture lowp-bin.png --lowercase
+          python dirarttool.py mask-in.d64 --screenshot low-py.png --picture lowp-py.png --lowercase
+          cmp low-bin.png low-py.png
+          cmp lowp-bin.png lowp-py.png
+          ! cmp -s low-bin.png over-bin.png
           set +e
           "$BIN" smoke-bin.d64 --replace D6=D1 --rows 7
           [ $? -eq 2 ] || { echo "::error::a row that does not exist should exit 2"; exit 1; }
