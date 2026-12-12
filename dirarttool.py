@@ -30,7 +30,7 @@ import argparse
 import os
 import sys
 
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 
 DIR_TRACK = 18
 ENTRY_SIZE = 32
@@ -1156,6 +1156,8 @@ class App:
         self.dst = None             # To
         self.mask_char = None       # the Mask's placeholder byte
         self._mask_preview = None   # the image the last Mask made, for "mix again"
+        self._mask_request = None   # what that Mask was asked: lines, sign, sources, way
+        self._mask_mix = None       # the mix number it used
         self.clip_header = None     # header buffer: 16 bytes, survives opening disks
         self.clip_id = None         # ID buffer: 5 bytes
         self.row_vars = []          # one BooleanVar per row, made in _reset_ticks
@@ -1311,6 +1313,7 @@ class App:
         ttk.Entry(mpanel, textvariable=self.mask_seed, width=8).grid(
             row=2, column=1, sticky="w", pady=2)
         self.mask_mode = tk.StringVar(value="column")
+        self.mask_mode.trace_add("write", lambda *a: self._mode_changed())
         ttk.Label(mpanel, text="Take").grid(row=3, column=0, sticky="nw", pady=(8, 0))
         modes = ttk.Frame(mpanel)
         modes.grid(row=3, column=1, sticky="w", pady=(8, 0))
@@ -1885,13 +1888,19 @@ class App:
     def ticked_rows(self):
         return [r.index for r, v in zip(self.rows, self.row_vars) if v.get()]
 
+    def _mode_changed(self):
+        # Another way of taking is another fill, so the button says so. The
+        # variable is set while the window is still being built.
+        if hasattr(self, "mask_btn"):
+            self._refresh_apply()
+
     def _refresh_apply(self):
         ok = (self.image is not None and self.src is not None and self.dst is not None
               and self.src != self.dst and bool(self.chosen_rows()))
         self.apply_btn.configure(state="normal" if ok else "disabled")
         mask_ok = (self.image is not None and self.mask_char is not None
                    and bool(self.ticked_rows()) and bool(self.source_rows()))
-        again = self._mask_preview is not None and self.image is self._mask_preview
+        again = self._would_remix()
         self.mask_btn.configure(state="normal" if mask_ok else "disabled",
                                 text="Mix again" if again else "Mix and fill")
         can_undo = "normal" if self.undo_stack else "disabled"
@@ -1953,7 +1962,7 @@ class App:
             return False
         self.path, self.image, self.on_disk, self.rows = path, image, image, rows
         self.undo_stack, self._undo_mix, self.redo_stack = [], [], []
-        self._mask_preview = None
+        self._mask_preview = self._mask_request = self._mask_mix = None
         self.warned_about_files = False
         self.last_label.configure(text="")
         self.mask_label.configure(text="")
@@ -1993,13 +2002,34 @@ class App:
         self._refresh_apply()
         return n
 
+    def _request(self):
+        """What the Mask button would do right now: which lines, which sign,
+        taken from where, and how. Two presses with the same request are two
+        mixes of one fill; anything else is another fill."""
+        sources = self.source_rows()
+        return (frozenset(self.ticked_rows()), self.mask_char,
+                tuple(sources) if sources else None, self.mask_mode.get())
+
+    def _would_remix(self):
+        """True when the next press replaces the mix on screen with another one.
+
+        That needs the picture to still be that mix, and the request to be the
+        very same. 1.4.0 looked at the picture only: tick other lines, press
+        again to fill them too, and the first fill was taken back as if a new
+        mix of it had been asked for.
+        """
+        return (self._mask_preview is not None and self.image is self._mask_preview
+                and bool(self.undo_stack) and self._request() == self._mask_request)
+
     def apply_mask(self):
         """The Mask button: fill the placeholder in the ticked lines with
         signs mixed from the source lines.
 
-        Pressed again straight after a fill, it takes that fill back and
-        mixes anew with the next mix number, so "not this one, another" is
-        one click and Undo still returns to the stamp.
+        Pressed again with nothing changed, it takes that fill back and mixes
+        anew with the next mix number, so "not this one, another" is one click
+        and Undo still returns to the stamp. Pressed after other lines were
+        ticked, or another sign, source or way of taking was chosen, it is a
+        new fill on top of what is there, with an Undo step of its own.
         """
         if self.image is None or self.mask_char is None:
             return 0
@@ -2009,8 +2039,7 @@ class App:
                 "Say which lines to take the signs from: right click them in the "
                 "directory, or type them in 'Take from', like 1-7."))
             return 0
-        again = (self._mask_preview is not None and self.image is self._mask_preview
-                 and bool(self.undo_stack))
+        again = self._would_remix()
         base = self.undo_stack[-1] if again else self.image
         try:
             text = self.mask_seed.get().strip()
@@ -2018,8 +2047,10 @@ class App:
         except ValueError:
             self._error(BadArgs("The mix number is a whole number, like 1."))
             return 0
-        if again:
-            seed += 1
+        if again and seed == self._mask_mix:
+            seed += 1                   # the box was left alone: the next mix
+        # (a number typed into the box is the mix that was asked for, as it is)
+        request = self._request()
         listing = directory(base)
         ticked = set(self.ticked_rows())
         rows = [r.index for r in listing if r.index in ticked and self.mask_char in r.name]
@@ -2046,6 +2077,7 @@ class App:
             self.redo_stack = []
         self.mask_seed.set(str(seed))
         self.image = self._mask_preview = new
+        self._mask_request, self._mask_mix = request, seed
         self.rows = directory(new)
         self._redraw_directory()
         self.mask_label.configure(text=f"mix {seed}: {filled} cells filled{note}")

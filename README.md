@@ -92,6 +92,7 @@ A row is **art** when it shows 0 blocks and owns no data: a DEL, or a row of any
 2. **Right-click** the lines to take signs from; each gets a `< take` mark, and a second right-click takes it off again. Or type them in *Take from*: `1-7`, or `1-7,21-27`. Nothing is taken from a line you did not choose, so separators, text and test rows elsewhere on the disk cannot leak into the stamp.
 3. **Mix and fill.** Every placeholder in the ticked lines gets the sign of the same column in one of the source lines, picked at random, and no two filled lines come out the same when the sources allow it.
 4. Not the one? Press the button again (**Mix again**) for the next mix. The *Mix no.* names the mix, so typing a number brings that exact one back. **Undo** returns to the empty stamp.
+5. A picture with several parts is filled part by part: tick the next lines, choose their source lines, and the button reads **Mix and fill** again. It is a new fill on top of the first one, with an Undo step of its own. The button is *Mix again* only while the ticked lines, the fill sign, the source lines and the way of taking are all unchanged.
 
 ![The Mask tab after a mix: the stamp's 1s filled with whole pieces of lines 1 to 7](docs/window-mask.png)
 

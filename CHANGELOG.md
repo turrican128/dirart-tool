@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.1 - 2026-12-12
+
+Baracuda's mail of 12 December, with two new test disks: tiles of one sign each, with a
+letter cut out of every tile.
+
+Fixed:
+
+- **A second fill took the first one back.** Fill the letters of one band, tick the next
+  band, choose its own source line, press the button: the new band was filled and the
+  first one was empty again. After a fill the button means "another mix of that fill", and
+  it kept that meaning whatever had been ticked or chosen since. Now it is another mix
+  only while the ticked lines, the fill sign, the source lines and the way of taking are
+  all the same. Change any of them and the button reads **Mix and fill** again: a new fill
+  on top of what is there.
+- Because of the same mistake both fills were one Undo step, so Undo went back to the
+  untouched disk. Each fill is a step of its own now.
+- A mix number typed into the box while the button reads Mix again gave the mix after it:
+  type 4, get 5. It gives mix 4.
+
 ## 1.4.0 - 2026-12-10
 
 Baracuda's mail of 7 December, after calling 1.3.0 a release candidate.
