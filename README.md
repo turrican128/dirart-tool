@@ -2,7 +2,7 @@
 
 Batch-edit the **directory art** on a C64 `.d64`: turn one PETSCII character into another across every row at once, fill a stamp's free cells with a mix of signs from other lines, and carry a header and ID from one disk to another. From a window or from the command line.
 
-Carsten's test disk has three rows that should look the same but don't: the inner corners are a filled circle on row 0, a cross on row 1 and an open circle on row 2. Two replacements, `$D6` to `$D1` and `$D7` to `$D1`, over all rows:
+Baracuda's test disk has three rows that should look the same but don't: the inner corners are a filled circle on row 0, a cross on row 1 and an open circle on row 2. Two replacements, `$D6` to `$D1` and `$D7` to `$D1`, over all rows:
 
 ```
 $ dirarttool "Baracuda - dir file.d64" --replace D6=D1 --replace D7=D1 --dry-run

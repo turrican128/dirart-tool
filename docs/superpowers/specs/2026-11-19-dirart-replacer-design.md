@@ -1,10 +1,10 @@
 # dirart-tool: Replacer (v1) design
 
-Date: 2026-11-19. Author: Alex (DR.J/Delysid) with Claude. Idea: Carsten (Baracuda/Blazon).
+Date: 2026-11-19. Author: Alex (DR.J/Delysid) with Claude. Idea: Baracuda/Blazon.
 
 ## Intent and why
 
-Carsten asked for a PC tool, with a GUI, that batch-edits directory art on a `.d64`.
+Baracuda asked for a PC tool, with a GUI, that batch-edits directory art on a `.d64`.
 He has two old ideas that one tool should cover:
 
 - **Dirart Replacer**: existing characters are replaced by other characters, across all
@@ -22,7 +22,7 @@ laid out so the Mask drops in without reshaping anything.
 
 ### The test case that defines v1
 
-Carsten's test disk `Baracuda - dir file.d64` has three art rows (closed DEL, 0 blocks):
+Baracuda's test disk `Baracuda - dir file.d64` has three art rows (closed DEL, 0 blocks):
 
 ```
 row 0:  D1 D1 20 20 "BARACUDA" 20 20 D1 D1
@@ -42,7 +42,7 @@ into `tests/fixtures/` (it was sent for exactly this purpose).
 3. Live preview, Undo, Save, Save As.
 4. The same operation from the command line, for build scripts.
 5. Never change any byte outside the 16-byte name field of a directory entry.
-6. Tests that prove 2 and 5 on Carsten's disk and on txt2dirart's test disks.
+6. Tests that prove 2 and 5 on Baracuda's disk and on txt2dirart's test disks.
 7. Single-file Windows exe and Linux binary built by GitHub Actions on a tag.
 8. README, CHANGELOG, LICENSE (MIT, DR.J/Delysid), CSDb submission text at release time.
 
@@ -60,7 +60,7 @@ into `tests/fixtures/` (it was sent for exactly this purpose).
 
 - A disk that no longer loads, or whose files changed, after a save.
 - A real file's LOAD name changed silently.
-- A tool that needs Python, Tk or a font installed on Carsten's machine.
+- A tool that needs Python, Tk or a font installed on Baracuda's machine.
 - A window that shows the art differently from the C64 (wrong glyphs, wrong spacing).
 
 ## Constraints
@@ -90,7 +90,7 @@ into `tests/fixtures/` (it was sent for exactly this purpose).
    Alex. Same toolchain and release pipeline as his three published tools, the d64 code is
    reused as is, pytest guards it, and the CLI comes almost for free.
 3. **New flags on txt2dirart.** Smallest work, but it has no GUI, which is the one thing
-   Carsten asked for, and txt2dirart's job (stamp art from a text file) is a different
+   Baracuda asked for, and txt2dirart's job (stamp art from a text file) is a different
    workflow from editing a directory in place.
 
 ## The design
@@ -146,7 +146,7 @@ dirarttool disk.d64              # one argument: open the GUI with that disk loa
 
 ### Window
 
-Text sketch of the main window, loaded with Carsten's disk after one Replace:
+Text sketch of the main window, loaded with Baracuda's disk after one Replace:
 
 ```
  dirarttool 1.0                                                   [-][o][x]
@@ -185,7 +185,7 @@ Text sketch of the main window, loaded with Carsten's disk after one Replace:
 - **Save** rewrites the opened file atomically; **Save As** suggests `<stem>-dirart.d64`
   in the same folder. Title shows `*unsaved` while the image differs from the file.
   Closing with unsaved changes asks. Open with unsaved changes asks.
-- The Mask tab exists, disabled, with the text "coming in v2", so Carsten sees the shape.
+- The Mask tab exists, disabled, with the text "coming in v2", so Baracuda sees the shape.
 
 ### PETSCII to glyph
 
@@ -208,7 +208,7 @@ because those are exactly the rows the v2 Mask (`which="pad"`) will be used on.
 ### Room for the Mask (v2, designed now, not built)
 
 `mask(data, fill_byte, rows, which) -> (bytes, int)` where `which` is `"space"` ($20
-only), `"pad"` ($A0 only) or `"both"`. Carsten's "xx baracuda xx" to "xxxbaracudaxxx" is
+only), `"pad"` ($A0 only) or `"both"`. Baracuda's "xx baracuda xx" to "xxxbaracudaxxx" is
 `mask(fill=ord("X"), which="space")`. The tab gets a Fill picker, the same Rows choice and
 Apply. CLI: `--mask X [--mask-what space|pad|both]`. Nothing in v1 needs to move for it.
 
@@ -240,7 +240,7 @@ C:\Claude Workspace\C64 Demo and Games projects\dirart-tool\            github.c
   CHANGELOG.md           1.0.0 = Replacer
   LICENSE                MIT, DR.J/Delysid
   .gitattributes         txt2dirart's: *.d64 binary, or a Windows checkout CRLF-corrupts fixtures
-  tests/                 pytest, fixtures/ (Carsten's disk, copies of txt2dirart's)
+  tests/                 pytest, fixtures/ (Baracuda's disk, copies of txt2dirart's)
   tools/make_charset.py  ROM -> embedded blob
   docs/csdb-submission.md            written at release time, as in the other repos
   docs/superpowers/specs/            this document
@@ -255,7 +255,7 @@ creating the public repo. Nothing to fetch first.
 
 The release builds a **console** executable, not a windowed one: a windowed build on
 Windows swallows all CLI output. The cost is a console window appearing behind the GUI
-when Carsten double-clicks the exe. That is accepted for 1.0; if he minds, 1.1 ships a
+when Baracuda double-clicks the exe. That is accepted for 1.0; if he minds, 1.1 ships a
 second, windowed `dirarttool-gui.exe` from the same source.
 
 Credits in the window's About and in the README: "code DR.J/Delysid, idea and test disk
